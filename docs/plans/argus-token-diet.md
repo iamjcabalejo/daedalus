@@ -1,10 +1,16 @@
 # Argus token diet: script-built rubric, scoped reads, turn budget
 
+<!-- daedalus:contract:workflow -->
+- **Type:** Refactor
+- **Security:** none
+- **Performance:** critical
+<!-- /daedalus:contract:workflow -->
+
 - **Type:** Refactor (workflow hub). Changes the shipped `argus` role, its skill, `/argus` and `/argus-scan`, and adds one shipped script; adds one hub-only measurement script
 - **Complexity:** Medium. One new Python script with tests, a skill split, prompt edits to one role and two commands, one report script, and a paid bench comparison
 - **Estimated effort:** 2–3 engineering days, plus one bench run (operator, paid)
 - **Ticket:** none
-- **Metadata:** `Performance: critical`: token cost is the objective. Recall is the constraint: nothing ships that loses findings (AC-9)
+- **Metadata:** `Performance: critical`: token cost is the objective. Recall/token gates that block comparative claims live in [argus-token-diet-eval.md](argus-token-diet-eval.md)
 - **Base:** set when this plan is picked up after P1c. The original base (`feat/hardening-p0a` @ `a663546`, with the argus files unchanged since `71a3214`, so the bench arm `daedalus-0.4.0` was the baseline) no longer holds: P1a changed `agents/argus.md`, `commands/argus.md`, `scripts/argus-bundle.sh` and the rubric skill, which iamjcabalejo/daedalus#2 also renamed to `skills/argus-rubric/`; P1b rewrites the bundle and the review output. Measure a fresh baseline arm at the new base instead of `daedalus-0.4.0`
 - **Graph gate:** skipped (no graph; `integrations.graph.graphify: false`)
 - **Sequencing:** after P1c (decided 2026-11-28; it was "before P1a", but P1a landed first). P1b and P1c rewrite the same argus files, so this plan doesn't run alongside them. Re-plan §2–§6 against the post-P1c tree before implementing (§10, §11). Paths below use the renamed skill folder
@@ -30,7 +36,7 @@ Findings:
 - **F4 The diff is read in pieces, sometimes twice.** Four runs took 13k–56k from the bundle.
 - **F5 The rubric is small but costs turns.** `SKILL.md`, `failure-modes.md`, the packs' Review sections and the template total 10k–16k (4–6% of final context), loaded with 5–16 tool calls. Several runs ran `for f in *.md; awk …` loops to redo pack detection, which `detect-stack.py` already implements.
 - **F6 The fixed prompt grew from 26k to 36k per turn** on 2026-11-24 (between runs `a9074777` and `ad6fbf4d`), and is paid on every turn.
-- **Caveat:** all 19 runs reviewed this hub's own changes (plans, Python, shell). Product-repo PRs may split differently; AC-12 checks one.
+- **Caveat:** all 19 runs reviewed this hub's own changes (plans, Python, shell). Product-repo PRs may split differently; eval AC-4 checks one.
 
 **Objective.** Cut Argus's tokens per review by moving rubric selection and diff slicing into a deterministic script, scoping reads, budgeting turns and, if the bench allows it, lowering effort. No loss in recall, precision or severity accuracy.
 
@@ -44,7 +50,8 @@ Findings:
 
 ## 2. Acceptance criteria
 
-- **AC-1 Rubric built by script (pr, local).** Given a bundle, the resolved config and mode `pr` or `local`, when `/argus` runs `argus-prepare.py`, then `<bundle>/rubric.md` holds these parts in this order, each preceded by `<!-- rubric-part: <source> -->`:
+<!-- daedalus:contract:ac -->
+- **AC-1.** Rubric built by script (pr, local). Given a bundle, the resolved config and mode `pr` or `local`, when `/argus` runs `argus-prepare.py`, then `<bundle>/rubric.md` holds these parts in this order, each preceded by `<!-- rubric-part: <source> -->`:
   1. `skills/argus-rubric/SKILL.md` without its frontmatter and without `## Loading`;
   2. `skills/stacks/failure-modes.md`, whole;
   3. the `## Review` section of each selected pack, sorted by name;
@@ -54,48 +61,32 @@ Findings:
   7. `review-template.md`.
 
   A first-line header comment lists `mode`, `packs`, `uncovered`, `domain` (`loaded:<path>`, `missing` or `none`, where `<path>` starts with `<workspace>`, `~` or `<root>`, never an absolute user path) and `missing_house_rules`. The same inputs, workspace and home folder give byte-identical output.
-- **AC-2 Scan rubric.** With mode `scan`, the parts are: the SKILL core, `scan.md`, `failure-modes.md`, each selected pack's `## Review` and `## Entry points (scan mode)`, `_generic.md`'s `## Review` (always: scans can't know coverage), the domain pack, `scan-template.md`. No diff split.
-- **AC-3 Pack selection follows the skill's rules.**
+- **AC-2.** Scan rubric. With mode `scan`, the parts are: the SKILL core, `scan.md`, `failure-modes.md`, each selected pack's `## Review` and `## Entry points (scan mode)`, `_generic.md`'s `## Review` (always: scans can't know coverage), the domain pack, `scan-template.md`. No diff split.
+- **AC-3.** Pack selection follows the skill's rules.
   - Selected = the profile packs of roots that contain a changed file ∪ packs whose `detect.files` match a changed path or a root manifest in the checkout ∪ packs whose `detect.signals` appear in the diff's added lines.
   - `detect.weak` alone never selects a pack; once a pack is selected, its `files` and `weak` globs both count for coverage.
   - `stacks: [..]` replaces auto-detection; `extra_stacks` adds; an unknown pack name prints a `WARNING` and is skipped.
   - Files matching `ignore` neither select packs nor count as uncovered.
   - Matching imports `detect-stack.py`'s `load_packs`, `index_files`, `matches_any` and `signal_found`; it doesn't copy them, so the detector and Argus can't drift.
-- **AC-4 Diff split.** `<bundle>/diff/NNNN.patch` holds one file's patch each, in diff order, and `<bundle>/diff-index.tsv` has the header `n path status added deleted patch_lines head_lines packs ignored`.
+- **AC-4.** Diff split. `<bundle>/diff/NNNN.patch` holds one file's patch each, in diff order, and `<bundle>/diff-index.tsv` has the header `n path status added deleted patch_lines head_lines packs ignored`.
   - Concatenating the patches in order reproduces `diff.patch` byte for byte.
   - Additions, deletions, renames, binary files and paths with spaces or git-quoted characters are handled; `head_lines` is `0` for a deletion and `-` for a binary file.
   - `diff.patch` stays: `right_lines` and P1b's fingerprint use it.
-- **AC-5 Skill split.** `SKILL.md` keeps the review core. The Configuration section moves verbatim to `skills/argus-rubric/config.md`, and Scan mode to `skills/argus-rubric/scan.md`. `## Loading` is rewritten: `rubric.md` is what the reviewer loads, the AC-3 rules are the script's contract, and the manual load is the fallback. Every heading that existed before the split exists in exactly one of the three files, and no reference to a moved section points at `SKILL.md`.
-- **AC-6 One rubric read.** When the brief names `rubric:` and the file exists, `argus` reads it once and opens none of its sources. When it's missing (prepare failed, or an older command), `argus` loads the sources as today, and `/argus` writes `Rubric: manual (<reason>)` in the Run notes. The review JSON doesn't change. Proven on transcripts with `argus-usage.py`: `rubric.md` read once, rubric sources read zero times.
-- **AC-7 Scoped reads.** The role's procedure:
-  - read `diff-index.tsv` first, then only the per-file patches it needs;
-  - read code around each hunk (±40 lines, with `offset` and `limit`);
-  - read a whole file only when `head_lines` ≤ 400, or when a hunk changes a contract (signature, exported symbol, schema, route, config key, message shape), and then search for its callers;
-  - never re-read a range already in context;
-  - send independent reads in one turn.
-
-  Measured: the median count of re-read ranges per argus run (`argus-usage.py`, over the T15 argus transcripts) is at most half the baseline's. The bench's `repeated_reads` isn't used: it counts every Read of a path after the first, whatever the range ([metrics.py:82–88](../../bench/lib/metrics.py)), so hunk windows would look like re-reads.
-- **AC-8 Soft turn budget.** `argus` aims for ≤ 30 tool turns, or ≤ 45 when the brief's `diff_lines` is over 1,500. At the budget it stops exploring, writes the review, and lists the files it didn't read in `not_reviewed` and in the verdict. No `maxTurns` (P2).
-- **AC-9 Quality gate (bench).** On `bench/review/` (19 tasks with one seeded defect each, 6 clean tasks) at **k = 5**, the bar the roadmap sets before any comparative claim ([roadmap:1337](daedalus-hardening-roadmap.md)), the new arm against `daedalus-0.4.0`:
-  - **Paired recall check:** for each defect task, count the repeats whose record has `review.tp = 1`. A task the baseline caught in at least 3 of 5 repeats and the new arm in at most 2 of 5 is a **lost defect**. Any lost defect blocks shipping until the maintainer rules it noise in §12, citing the transcript that shows why it was missed (the AC-12 rule).
-  - **Bands:** median recall, precision and severity accuracy are each ≥ the baseline median minus the baseline noise band (max − min across repeats).
-  - **Clean tasks:** the new arm's false positives are ≤ the baseline's maximum.
-
-  A failure on any of the three blocks shipping.
-- **AC-10 Token gate (bench).** In the same run, the median argus tokens per review record are at least 30% below the baseline's. Argus tokens are the summed input (`input + cache_read + cache_creation`) plus output over the argus subagent's own turns, read by `argus-usage.py` from the transcripts the record's `collected.json` lists (the run's `home/.claude/projects`). Record `tokens` come from the main stream only ([run.py:149–152](../../bench/run.py)), so they're reported next to the gate, never used for it.
-- **AC-11 Effort decided by evidence.** A probe shows whether `effort:` in a plugin agent's frontmatter changes that agent's effort on the pinned CLI. If it does, a second arm with `effort: medium` runs the AC-9 gate, and `argus` ships with `effort: medium` only if that arm passes. Otherwise the field stays unset. The decision and its numbers go in §12.
-- **AC-12 Real-PR check.** On one product-repo PR the maintainer picks (300–1,500 diff lines, mostly code), `/daedalus:argus <owner/repo#N>` runs with the old and the new plugin build, with the same model and effort. The new run reads the rubric once, takes ≤ 40 turns and uses at least 40% fewer summed input tokens. Every critical or important finding of the old run is in the new run, or the maintainer judges it a false positive.
-- **AC-13 Usage report.** `scripts/argus-usage.py` lists each argus subagent run (agent type ending in `argus`) with:
+- **AC-5.** Skill split. `SKILL.md` keeps the review core. The Configuration section moves verbatim to `skills/argus-rubric/config.md`, and Scan mode to `skills/argus-rubric/scan.md`. `## Loading` is rewritten: `rubric.md` is what the reviewer loads, the AC-3 rules are the script's contract, and the manual load is the fallback. Every heading that existed before the split exists in exactly one of the three files, and no reference to a moved section points at `SKILL.md`.
+- **AC-6.** One rubric read (ship). When the brief names `rubric:` and the file exists, `argus` reads it once and opens none of its sources. When it's missing (prepare failed, or an older command), `argus` loads the sources as today, and `/argus` writes `Rubric: manual (<reason>)` in the Run notes. The review JSON doesn't change. Role and `/argus` text encode this; transcript measurement is [argus-token-diet-eval.md](argus-token-diet-eval.md) AC-5.
+- **AC-7.** Scoped reads (ship). The role's procedure encodes: read `diff-index.tsv` first, then only needed per-file patches; hunk windows ±40 lines with `offset`/`limit`; whole file only when `head_lines` ≤ 400 or a contract change (then search callers); never re-read a range already in context; batch independent reads. Median re-read measurement is eval AC-5 (bench `repeated_reads` is not used).
+- **AC-8.** Soft turn budget (ship). `argus` aims for ≤ 30 tool turns, or ≤ 45 when `diff_lines` > 1,500; at the budget it stops, writes the review, and lists unread files in `not_reviewed` and the verdict. No `maxTurns` (P2). Transcript proof is eval AC-5.
+- **AC-9.** Usage report. `scripts/argus-usage.py` lists each argus subagent run (agent type ending in `argus`) with:
   - turns, first-turn context, final context, summed input and output (exact, from `message.usage`);
   - approximate tool-result tokens by bucket: rubric, bundle, code read, search, shell;
   - rubric source reads and re-read ranges.
 
   It takes `--projects <dir>` (repeatable; default `~/.claude/projects`), `--since` and `--until` (ISO timestamps, compared with each run's first event), `--project <path substring>` and `--json`. It prints paths and counts only: never tool-result text, and only the program name of a Bash command. Tests use fixture transcripts.
-- **AC-14 Shipped and checked.**
+- **AC-10.** Shipped and checked.
   - `scripts/build-plugin.sh` regenerates `plugins/daedalus/` with the new script and skill files and rewritten paths (`${CLAUDE_PLUGIN_ROOT}/scripts/argus-prepare.py`).
   - `scripts/test-all.sh` gains an `argus` check (`scripts/test-argus.sh`) and passes with `--skip detector`; `check-generic.sh`, `lint-packs.sh` and `build-plugin.sh --check` pass.
-  - CI runs `scripts/test-argus.sh` as its own step in [check.yml](../../.github/workflows/check.yml), which lists each hub check by name and never calls `test-all.sh`. A later detector change (P1a edits `detect-stack.py`) that breaks the AC-3 import then fails CI, instead of silently sending every `/argus` run back to manual loading.
-  - `/argus` Phase C validation rules and the review body format are unchanged.
+  - CI runs `scripts/test-argus.sh` as its **own** step in [check.yml](../../.github/workflows/check.yml) (in addition to the aggregate `scripts/test-all.sh` hub step) so a detector change that breaks the AC-3 import fails CI even if `test-all` is later split. `/argus` Phase C validation rules and the review body format are unchanged.
+<!-- /daedalus:contract:ac -->
 
 ## 3. Technical design
 
@@ -220,33 +211,33 @@ The separation happens where it pays: by mode (`SKILL.md`, `config.md`, `scan.md
 
 - **Root(s):** `.` (packs `python`, `ci-cd`; `go` and `iac` aren't affected)
 - **Needs:** nothing · **Produces:** the `argus-prepare.py` CLI (§3.2), the `rubric.md` and `diff-index.tsv` formats (§3.3, AC-4), the `argus-usage.py` report
-- **Tasks:**
-  - **Phase 1: measure**
-    - [ ] T1 `scripts/argus-usage.py` (AC-13), with fixtures in `scripts/fixtures/argus/transcripts/`: two synthetic runs in a fixture projects folder, one loading the rubric sources with one re-read, one reading `rubric.md` and two hunk windows of the same file (not a re-read), and a planted canary string in a tool result.
-    - [ ] T2 Baseline: run `python3 -I scripts/argus-usage.py --since 2026-11-24T00:00Z --until 2026-11-25T20:05Z` (the §1 cutoff) and write the summary table (run ids and counts, no paths, no content) into §12.
-  - **Phase 2: prepare script**
-    - [ ] T3 `.claude/scripts/argus-prepare.py`: CLI, detector import, selection (AC-3), section extraction, rubric (AC-1, AC-2), diff split and index (AC-4).
-    - [ ] T4 `scripts/test-argus.sh` and fixtures in `scripts/fixtures/argus/prepare/` (a small checkout tree, `pr.json`, a `diff.patch` with an addition, modification, deletion, rename, binary file and a path with a space, a profile, a house-rules file); cases in §5.
-  - **Phase 3: skill split**
-    - [ ] T5 Split `SKILL.md` into `SKILL.md`, `config.md` and `scan.md` (§3.6); rewrite `## Loading`; update the layer table and Inputs.
-    - [ ] T6 `rg -n "Configuration section|Scan mode|argus-rubric/SKILL.md" .claude ARCHITECTURE.md README.md`, and fix each reference that now points to the wrong file.
-  - **Phase 4: role and commands**
-    - [ ] T7 `.claude/agents/argus.md` (§3.7).
-    - [ ] T8 `.claude/commands/argus.md` (§3.8).
-    - [ ] T9 `.claude/commands/argus-scan.md` (§3.8).
-    - [ ] T10 `ARCHITECTURE.md`: the scripts tables (`:46`, `:84`) gain `argus-prepare.py`; review flow steps 1 and 4 (`:214–227`) describe the rubric, the diff index and scoped reads.
-  - **Phase 5: ship**
-    - [ ] T11 `scripts/test-all.sh`: `run_check argus scripts/test-argus.sh` before `lint-packs`, and the header comment's check list. `.github/workflows/check.yml`: a step `Argus prepare and usage tests` running `scripts/test-argus.sh`, after the plugin check (AC-14).
-    - [ ] T12 `bash scripts/build-plugin.sh`, then `bash scripts/build-plugin.sh --check`.
-  - **Phase 6: evaluate** (operator: paid, and the bench builds from commits, so the changes must be committed first)
-    - [ ] T13 `bench/arms/daedalus-argus-diet.json` (ref: the commit with T1–T12) and `bench/arms/daedalus-argus-diet-medium.json` (ref: a following commit that only adds `effort: medium` to the argus frontmatter). Copy `daedalus-0.4.0.json`'s fields and fairness notes, and add a note naming the difference. `python3 bench/run.py validate bench/arms` passes.
-    - [ ] T14 Effort probe (AC-11): one bench review task, k = 1, both new arms. The frontmatter effort counts as honored when the medium arm's argus output tokens (from its transcript, via `argus-usage.py --projects`) are clearly lower, or when the transcript metadata shows the effort. If not honored, drop the medium arm. Also record whether the stream's `result.usage` total includes the argus subagent's tokens (compare it with the transcript's), and tell the bench owner if it doesn't.
-    - [ ] T15 Bench run (AC-9, AC-10): `python3 bench/run.py estimate --kind review --arm daedalus-0.4.0 --arm daedalus-argus-diet [--arm daedalus-argus-diet-medium] --k 5`, then `run` with the same arms, `--kind review`, `--k 5` and a `--total-budget-usd` the maintainer sets. From the results files: recall `tp / (tp + fn)` per repeat, the bands, and the paired per-task table (repeats with `tp = 1`, per arm). From each run folder: `python3 -I scripts/argus-usage.py --projects <run>/home/.claude/projects --json` for argus tokens and re-read ranges.
-    - [ ] T16 Real-PR check (AC-12): old plugin vs `claude --plugin-dir <hub>/plugins/daedalus` in the product repo; compare with `argus-usage.py`.
-    - [ ] T17 `Skill` tool: compare first-turn context with and without `Skill` in the argus tools on the T16 PR. Drop it only if that saves at least 2k tokens per turn, since none of the 17 runs analyzed in detail called it. If dropped, flag roadmap row `:968` (which lists `Skill` for argus) to its owner.
-    - [ ] T18 Write the numbers and decisions into §12; set `effort: medium` or leave it unset (AC-11).
 - **Tests:** AC → test map in §5.
-- **Commands:** the profile confirms only `bash scripts/test-detector.sh` (test) and `bash -n .claude/hooks/session-init.sh` (lint). This plan's checks (`bash scripts/test-argus.sh`, `bash scripts/lint-packs.sh`, `bash scripts/check-generic.sh`, `bash scripts/build-plugin.sh --check`, or all of them through `bash scripts/test-all.sh --skip detector`) aren't in the profile. Confirm them with `/setup` before `/project-manager`, or the test-runner can't run them. `test-detector.sh` fetches public repos over the network and isn't needed here.
+- **Commands:** profile trusts `bash scripts/test-all.sh` and `bash -n .claude/hooks/session-init.sh`. Prefer `bash scripts/test-all.sh --skip detector` after T11; individual hub scripts stay untrusted until listed. `test-detector.sh` fetches public repos and isn't needed here.
+
+Phase order for the checkboxes below: measure → prepare → skill split → role/commands → ship → evaluate (T13–T18 are operator/paid and need commits).
+
+<!-- daedalus:contract:tasks layer=lib roots=. packs=python,ci-cd -->
+- [x] **T1** `scripts/argus-usage.py` (AC-9), with fixtures in `scripts/fixtures/argus/transcripts/`: two synthetic runs in a fixture projects folder, one loading the rubric sources with one re-read, one reading `rubric.md` and two hunk windows of the same file (not a re-read), and a planted canary string in a tool result.
+  - ac: AC-9
+- [x] **T2** Baseline: run `python3 -I scripts/argus-usage.py --since 2026-11-24T00:00Z --until 2026-11-25T20:05Z` (the §1 cutoff) and write the summary table (run ids and counts, no paths, no content) into §12.
+- [x] **T3** `.claude/scripts/argus-prepare.py`: CLI, detector import, selection (AC-3), section extraction, rubric (AC-1, AC-2), diff split and index (AC-4).
+  - ac: AC-1, AC-2, AC-3, AC-4
+- [x] **T4** `scripts/test-argus.sh` and fixtures in `scripts/fixtures/argus/prepare/` (a small checkout tree, `pr.json`, a `diff.patch` with an addition, modification, deletion, rename, binary file and a path with a space, a profile, a house-rules file); cases in §5.
+- [x] **T5** Split `SKILL.md` into `SKILL.md`, `config.md` and `scan.md` (§3.6); rewrite `## Loading`; update the layer table and Inputs.
+- [x] **T6** `rg -n "Configuration section|Scan mode|argus-rubric/SKILL.md" .claude ARCHITECTURE.md README.md`, and fix each reference that now points to the wrong file.
+- [x] **T7** `.claude/agents/argus.md` (§3.7).
+  - ac: AC-6, AC-7, AC-8
+- [x] **T8** `.claude/commands/argus.md` (§3.8).
+  - ac: AC-6
+- [x] **T9** `.claude/commands/argus-scan.md` (§3.8).
+- [x] **T10** `ARCHITECTURE.md`: the scripts tables (`:46`, `:84`) gain `argus-prepare.py`; review flow steps 1 and 4 (`:214–227`) describe the rubric, the diff index and scoped reads.
+- [x] **T11** `scripts/test-all.sh`: `run_check argus scripts/test-argus.sh` before `lint-packs`, and the header comment's check list. `.github/workflows/check.yml`: a dedicated `Argus prepare and usage tests` step (AC-10).
+  - ac: AC-10
+- [x] **T12** `bash scripts/build-plugin.sh`, then `bash scripts/build-plugin.sh --check`.
+  - ac: AC-10
+<!-- /daedalus:contract:tasks -->
+
+Phase 6 (bench/real-PR) moved to [argus-token-diet-eval.md](argus-token-diet-eval.md).
 
 ## 5. Integration and testing
 
@@ -264,26 +255,32 @@ The separation happens where it pays: by mode (`SKILL.md`, `config.md`, `scan.md
 | `prepare-08` Diff round-trip; A/M/D/R/binary/space path; `head_lines` | AC-4 |
 | `prepare-09` Scan mode parts; no `diff/` | AC-2 |
 | `prepare-10` A `## ` line inside a code fence doesn't end a section | AC-1 |
-| `prepare-11` The plugin copy (`plugins/daedalus/scripts/argus-prepare.py`) gives the same rubric | AC-14 |
+| `prepare-11` The plugin copy (`plugins/daedalus/scripts/argus-prepare.py`) gives the same rubric | AC-10 |
 | `prepare-12` Domain lookup: with a plugin-layout root and the pack only under a fake `HOME`, `DOMAIN=loaded` and the header names `~/…`; a pack under `<workspace>/.claude/` wins over the one under `HOME`; with neither, `DOMAIN=missing` | AC-1 |
 | `skill-01` Every pre-split heading (fixture list) is in exactly one of the three files | AC-5 |
 | `refs-01` No reference to the Configuration or Scan mode section points at `SKILL.md` | AC-5 |
-| `usage-01` Fixture transcripts → expected JSON | AC-13 |
-| `usage-02` The canary planted in a fixture tool result never appears in the output | AC-13 |
-| `usage-03` `--projects` reads only the given folder; `--since` and `--until` include and exclude runs by first event; two hunk windows of one file aren't a re-read | AC-7, AC-13 |
+| `refs-02` Plugin commands pin `${CLAUDE_PLUGIN_ROOT}/scripts/argus-prepare.py` | AC-10 |
+| `role-01` Role + `/argus` encode one-rubric-read and manual fallback Run notes | AC-6 |
+| `role-02` Role encodes scoped-read rules (diff-index, ±40, head_lines ≤ 400, no re-read) | AC-7 |
+| `role-03` Role encodes soft turn budget (≤30 / ≤45 over 1500) and `not_reviewed` | AC-8 |
+| `prepare-08b` Git-quoted UTF-8 path round-trips in the diff index | AC-4 |
+| `usage-01` Fixture transcripts → expected JSON | AC-9 |
+| `usage-02` The canary planted in a fixture tool result never appears in the output | AC-9 |
+| `usage-03` `--projects` reads only the given folder; `--since` and `--until` include and exclude runs by first event; two hunk windows of one file aren't a re-read | AC-7, AC-9 |
 
-AC-6 to AC-12 are role behavior, proven by the operator evaluation (§9).
+Transcript measurement of AC-6…8 and bench/real-PR gates: [argus-token-diet-eval.md](argus-token-diet-eval.md).
 
 ## 6. File changes
 
+<!-- daedalus:contract:files -->
 **Create**
 - `.claude/scripts/argus-prepare.py`
 - `.claude/skills/argus-rubric/config.md`
 - `.claude/skills/argus-rubric/scan.md`
 - `scripts/argus-usage.py`
 - `scripts/test-argus.sh`
-- `scripts/fixtures/argus/prepare/**`, `scripts/fixtures/argus/transcripts/**`
-- `bench/arms/daedalus-argus-diet.json`, `bench/arms/daedalus-argus-diet-medium.json` (T13)
+- `scripts/fixtures/argus/prepare/` — prepare fixtures (checkout, pr.json, diff.patch, profile, house rules)
+- `scripts/fixtures/argus/transcripts/` — usage-report fixture transcripts
 
 **Modify**
 - `.claude/skills/argus-rubric/SKILL.md`
@@ -293,8 +290,10 @@ AC-6 to AC-12 are role behavior, proven by the operator evaluation (§9).
 - `ARCHITECTURE.md`
 - `scripts/test-all.sh`
 - `.github/workflows/check.yml`
-- `plugins/daedalus/**` (regenerated by `build-plugin.sh`, never hand-edited)
-- `docs/plans/argus-token-diet.md` §12 (T2, T18)
+- `plugins/daedalus/` — regenerated by `build-plugin.sh`
+- `docs/plans/argus-token-diet.md` — §12 (T2; eval fills the rest)
+<!-- /daedalus:contract:files -->
+
 
 ## 7. Dependencies / env
 
@@ -306,14 +305,11 @@ N/A: no UI.
 
 ## 9. Manual QA
 
-N/A: no UI-observable AC. Operator evaluation instead:
+<!-- daedalus:contract:manual_qa -->
+- **Applicable:** no — no UI-observable AC
+<!-- /daedalus:contract:manual_qa -->
 
-| AC | Steps | Pass when |
-|---|---|---|
-| AC-11 | T14 | Effort honored or not is recorded with evidence; the medium arm is kept or dropped |
-| AC-9, AC-10 | T15 | No lost defect (or each one ruled noise in §12); quality within the baseline noise band; argus tokens at least 30% lower |
-| AC-6, AC-7, AC-8 | `argus-usage.py` over the T15 and T16 transcripts | One `rubric.md` read and no source reads; re-reads at most half the baseline's; turns within budget, or `not_reviewed` disclosed |
-| AC-12 | T16 | ≤ 40 turns, at least 40% fewer input tokens, no lost critical or important finding |
+Operator bench/PR evaluation: [argus-token-diet-eval.md](argus-token-diet-eval.md).
 
 ## 10. Risks / potential issues
 
@@ -335,4 +331,38 @@ N/A: no UI-observable AC. Operator evaluation instead:
 
 ## 12. Evaluation notes
 
-Filled in by T2 (baseline) and T18 (results and decisions).
+### T2 baseline (frozen 2026-12-01)
+
+Command: `python3 -I scripts/argus-usage.py --since 2026-11-24T00:00Z --until 2026-11-25T20:05Z` (the §1 cutoff) over `~/.claude/projects`. Transcripts were available locally.
+
+**19 runs** (9 `argus`, 10 `daedalus:argus`). Run ids and counts only:
+
+| id | agent | turns | first_ctx | final_ctx | summed_in | summed_out | rubric_src | rereads |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `ab0895ce` | `argus` | 42 | 25936 | 155515 | 3707112 | 126068 | 4 | 1 |
+| `a6eb7f57` | `argus` | 36 | 26304 | 150426 | 3123776 | 146109 | 3 | 2 |
+| `a9074777` | `argus` | 35 | 26246 | 112937 | 2538687 | 54469 | 4 | 0 |
+| `ad6fbf4d` | `argus` | 73 | 35782 | 159724 | 7839655 | 70266 | 6 | 0 |
+| `a40b361a` | `argus` | 49 | 35892 | 124886 | 4146544 | 59325 | 3 | 0 |
+| `a8f52d6c` | `argus` | 48 | 35931 | 128377 | 4220990 | 61140 | 3 | 0 |
+| `a985c9d2` | `argus` | 47 | 35918 | 106139 | 3740802 | 40308 | 5 | 0 |
+| `a56af66d` | `argus` | 24 | 35733 | 84025 | 1430567 | 30840 | 5 | 0 |
+| `a440efd7` | `argus` | 28 | 35725 | 83745 | 1771640 | 26193 | 5 | 0 |
+| `a6e7059c` | `daedalus:argus` | 55 | 35603 | 204055 | 6659069 | 119279 | 3 | 0 |
+| `a81e8676` | `daedalus:argus` | 76 | 35810 | 257625 | 11563978 | 182549 | 3 | 0 |
+| `a5d8d7cc` | `daedalus:argus` | 158 | 35895 | 378265 | 37024365 | 232736 | 3 | 1 |
+| `aba3993f` | `daedalus:argus` | 113 | 35943 | 308978 | 22498906 | 135600 | 3 | 0 |
+| `a084cd78` | `daedalus:argus` | 81 | 35948 | 244645 | 12947010 | 128931 | 2 | 0 |
+| `a7b75747` | `daedalus:argus` | 70 | 35890 | 199576 | 8321186 | 139304 | 2 | 0 |
+| `ae89342c` | `daedalus:argus` | 79 | 35840 | 253735 | 13046751 | 136665 | 3 | 4 |
+| `aba3b9d7` | `daedalus:argus` | 77 | 35492 | 268084 | 13182520 | 196498 | 3 | 1 |
+| `ac80438e` | `daedalus:argus` | 39 | 35707 | 196674 | 5113880 | 102799 | 3 | 1 |
+| `afb48aaf` | `daedalus:argus` | 46 | 35892 | 207039 | 5584617 | 114596 | 3 | 2 |
+
+**All 19 — medians (min–max):** turns 49 (24–158); final context 196674 (83745–378265); summed input 5584617 (1430567–37024365); summed output 119279 (26193–232736); re-read ranges 0 (0–4).
+
+**`daedalus:argus` only (10) — medians:** turns 76.5; final context 249190; summed input 12255494; summed output 136132.5. Matches §1's order of magnitude (script measures the same cutoff).
+
+### T18 (deferred)
+
+Bench / effort / real-PR decisions (AC-9…AC-12) — operator/paid; not filled in this Code pass.

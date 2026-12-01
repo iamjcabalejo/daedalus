@@ -1,0 +1,1 @@
+# house rules for fixture

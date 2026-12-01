@@ -1,0 +1,2 @@
+import fastapi
+app = None

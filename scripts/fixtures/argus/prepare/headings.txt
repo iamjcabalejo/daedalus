@@ -1,0 +1,13 @@
+## Modes
+## Configuration
+## Loading (do this before reviewing)
+## Inputs (the command builds this bundle)
+## Procedure (pr / local)
+## Materiality gate
+## Severity (by outcome, not by technology)
+## Categories
+## Tests
+## Re-review
+## Writing rules
+## Scan mode
+## Checklist

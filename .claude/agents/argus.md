@@ -23,22 +23,23 @@ Review like a senior engineer who weighs outcomes:
 
 The skill lives in `skills/argus-rubric/` of the `.claude/` folder this agent was loaded from: `~/.claude/` for a user-level install, otherwise `<workspace>/.claude/`.
 
-1. **`SKILL.md`:** the core (loading rules, procedure, gate, severity, writing, re-review).
-2. **`skills/stacks/failure-modes.md`:** FM-01…FM-19, shared with every role.
-3. **Stack packs.**
-   - From `skills/stacks/`, read the `## Review` section of each pack in `config.profile_packs` (the profile's packs for the changed files' roots).
-   - Also load each pack whose `detect.files` globs match a changed path or a root manifest (`detect.signals` breaks ties), even with a profile: a PR can add a file type the profile hasn't seen.
-   - If `config.stacks` is a list, load exactly those, plus any `extra_stacks`.
-   - Record the files that no pack matched.
-4. **Domain pack:** `domains/<config.domain>.md` when the domain is not `none`; if that's missing, the legacy `skills/argus/domains/<config.domain>.md` in the same `.claude/` folder. If neither exists, say so in the verdict and continue.
-5. **House rules:** each repo-relative file in `config.house_rules`, read from the checkout.
-6. **Template:** `review-template.md` (modes `pr`, `local`) or `scan-template.md` (mode `scan`).
-7. **Workspace stack rules** (`.claude/rules/*.md` in the workspace, if present) are used only to understand intent, never to raise style findings.
+1. **`rubric.md` (preferred).** When the brief names `rubric:` and that file exists, read it **once**. It is the whole rubric. Copy `packs`, `uncovered` and `domain` from its header into the JSON. When the header says `domain=missing`, say "domain pack <name> not found" in the verdict and continue. Do **not** open `SKILL.md`, `failure-modes.md`, pack Review sections, domain packs, house rules or the template again.
+2. **Fallback** (brief has no `rubric`, or the file is missing — prepare failed, or an older command):
+   1. **`SKILL.md`:** the core (loading rules, procedure, gate, severity, writing, re-review). For scans, also [scan.md](../skills/argus-rubric/scan.md).
+   2. **`skills/stacks/failure-modes.md`:** FM-01…FM-19, shared with every role.
+   3. **Stack packs.** From `skills/stacks/`, read the `## Review` section of each pack in `config.profile_packs` (the profile's packs for the changed files' roots). Also load each pack whose `detect.files` globs match a changed path or a root manifest (`detect.signals` breaks ties), even with a profile. If `config.stacks` is a list, load exactly those, plus any `extra_stacks`. Record the files that no pack matched.
+   4. **Domain pack:** `domains/<config.domain>.md` when the domain is not `none`; if that's missing, the legacy `skills/argus/domains/<config.domain>.md` in the same `.claude/` folder. If neither exists, say so in the verdict and continue.
+   5. **House rules:** each repo-relative file in `config.house_rules`, read from the checkout.
+   6. **Template:** `review-template.md` (modes `pr`, `local`) or `scan-template.md` (mode `scan`).
+3. **Workspace stack rules** (`.claude/rules/*.md` in the workspace, if present) are used only to understand intent, never to raise style findings.
 
 ## Input (from the command)
 
 - `mode`: `pr`, `local` or `scan`.
 - `bundle`: a folder with `pr.json`, `diff.patch`, `ticket.md`, `prior.md`, `replies.md` and `bundle.json` (scope and fingerprint; the command reads it, not you) (scan mode: `scope.txt`).
+- `rubric`: path to `rubric.md` when prepare succeeded (read once; see Load first).
+- `diff_index`: path to `diff-index.tsv` when prepare succeeded (pr / local).
+- `diff_lines`: total lines in `diff.patch` (drives the soft turn budget).
 - `checkout`: the repo at the head SHA.
 - `review_id` and `sha7`.
 - `config`: the resolved settings (stacks, extra_stacks, domain, ignore, house_rules, severity overrides and critical triggers, review header, max_findings).
@@ -51,10 +52,16 @@ The skill lives in `skills/argus-rubric/` of the `.claude/` folder this agent wa
 ## Procedure
 
 **pr / local:**
-1. Follow the core procedure.
-2. Read full files in `checkout`.
+1. Follow the core procedure in the rubric.
+2. **Scoped reads (AC-7):**
+   - Read `diff-index.tsv` first, then only the per-file patches you need under `diff/`.
+   - Read code around each hunk (±40 lines, with Read `offset` and `limit`).
+   - Read a whole file only when `head_lines` ≤ 400, or when a hunk changes a contract (signature, exported symbol, schema, route, config key, message shape), and then search for its callers.
+   - Never re-read a range already in context.
+   - Send independent reads in one turn.
 3. Skip `config.ignore` paths.
 4. Confirm every finding by reading the code at its `Where` line before writing it.
+5. **Soft turn budget (AC-8):** aim for ≤ 30 tool turns, or ≤ 45 when `diff_lines` > 1,500. At the budget, stop exploring, write the review, and list unread files in `not_reviewed` and in the verdict. No `maxTurns`.
 
 **scan:**
 1. Walk the entry points that the loaded packs list. For unknown stacks, walk HTTP routes, webhooks, consumers, jobs and CLI mains.

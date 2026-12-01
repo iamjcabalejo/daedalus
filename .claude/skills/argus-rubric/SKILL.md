@@ -17,6 +17,9 @@ This rubric was calibrated on production code reviews across many stacks, plus s
 | Layer | File | Scope |
 |---|---|---|
 | Core | this file | Procedure, materiality gate, severity, writing, re-review. Applies to every stack. |
+| Assembled rubric | `rubric.md` (written by `argus-prepare.py` into the bundle) | What the reviewer loads in one Read: this core (without Loading), failure modes, selected pack Review sections, domain, house rules and the template. |
+| Configuration | [config.md](config.md) | How `/argus` resolves `.workflow/config.yml` / legacy `.argus.yml`. The command reads this; the reviewer does not. |
+| Scan mode | [scan.md](scan.md) | Scan-only families, evidence bar and entry-point walk. Assembled into `rubric.md` for mode `scan`. |
 | Failure modes | [../stacks/failure-modes.md](../stacks/failure-modes.md) | 19 universal bug families (FM-01…FM-19), each with its question, signals and grading. Shared with every role. |
 | Stack packs | `../stacks/<name>.md` (the `stacks` skill) | How the families show up in one technology. Argus reads each pack's `## Review` section (and `## Entry points (scan mode)` in scans). Packs come from the project profile plus any pack whose `detect` globs match the diff (globs alone when there is no profile). |
 | Domain pack | `domains/<name>.md` | Business invariants and sibling paths for one organization. Opt-in through config. |
@@ -33,45 +36,25 @@ This rubric was calibrated on production code reviews across many stacks, plus s
 | `local` | Current branch diff against its base, before a PR exists | The same body. "PR description" checks use the plan doc or commit messages. |
 | `scan` | A repo, or paths in it | Scan report |
 
-## Configuration
-
-The command resolves config with `workflow.py config resolve --json` and passes the result in the brief. The resolver reads every level (repository, workspace, user, organization), including the legacy `.argus.yml` files, and applies the merge rules in code; never read or combine config files yourself. `workflow.py config explain <key>` shows where a value came from and what was ignored.
-- **Key placement.** In `.workflow/config.yml`, `stacks`, `extra_stacks`, `domain`, `tickets`, `ignore` and `house_rules` are top-level, and Argus-only settings live under `review:` (`header`, `max_findings`, `severity`, `post`). Legacy `.argus.yml` files keep `severity` and `post` top-level, with `header` and `max_findings` under `review:`; the resolver lifts them to `review.severity` / `review.post`.
-- **Sources.** The brief lists the files the resolver read (`config.sources`), and the saved review's run notes name the file that supplied `domain` and `tickets.system` (or "default").
-
-Every key is documented in [config-template.yml](config-template.yml).
-
-Defaults when nothing is configured:
-- `stacks: auto`
-- `domain: none`
-- `tickets.system: auto` (Linear if a key matches and the MCP is available, else GitHub `#N` closing refs, else none)
-- `ignore`: lockfiles, vendored, generated and minified files, snapshots
-- no severity overrides
-- header "Argus review"
-
 ## Loading (do this before reviewing)
 
-1. **Stacks.** Load the union of two sources:
-   - **the profile:** with `.workflow/profile.json`, the `roots[].packs` of each root that contains a changed file (read the `project-profile` skill);
-   - **the diff:** every pack whose `detect.files` globs match a changed path (or a manifest at the repo root). The profile reflects the tree at its last detection, and a new file type (a first `.sql` migration, a first Lambda handler) doesn't make it stale, so the diff check always runs.
-
-   Without a profile, the diff check alone decides.
-   - `detect.signals` (imports or keywords) also qualify a pack.
-   - `detect.weak` globs (shared extensions such as `.ts`, `.sql`, `.yaml`) count only when one of the pack's `files` globs or `signals` also matches. Once the pack loads, it covers those files.
-   - `stacks: [..]` in config replaces auto-detection.
-   - `extra_stacks` adds packs on top.
-2. **Unknown stacks.** If a changed file matches no pack, apply `../stacks/failure-modes.md` with `../stacks/_generic.md`. Infer idioms from the repo itself: README, CONTRIBUTING, lint or format config, existing tests, and the surrounding code. Then:
-   - list the language under `not covered by a stack pack:` in the verdict;
-   - add `pack_suggestions` to the JSON block (never to the posted body).
-3. **Domain.** If `domain` is set, load `domains/<domain>.md`. If it isn't there, try the legacy `skills/argus/domains/<domain>.md` in the same `.claude/` folder. Its invariants and critical triggers extend this file.
-4. **House rules.** Read each file listed in `house_rules`. They extend the checks; they never lower the materiality gate.
-5. **Ignore.** Skip paths matching `ignore`, and mention them only if a finding depends on them.
+1. **Preferred — `rubric.md`.** When the brief names `rubric:` and that file exists, read it **once**. It is the whole rubric: this core without this Loading section, `failure-modes.md`, the selected packs' `## Review` (and scan entry points in scan mode), `_generic.md`'s Review when needed, the domain pack, house rules and the template. Do **not** open those sources again. Copy `packs`, `uncovered` and `domain` from the rubric header into the JSON (`domain=missing` → say so in the verdict). Configuration itself is resolved by the command (`workflow.py config resolve`); see [config.md](config.md).
+2. **Script contract (pack selection).** `argus-prepare.py` selects packs; the reviewer does not re-detect. Selected = the profile packs of roots that contain a changed file ∪ packs whose `detect.files` match a changed path or a root manifest ∪ packs whose `detect.signals` appear in the diff's added lines. `detect.weak` alone never selects a pack; once selected, `files` and `weak` both count for coverage. `stacks: [..]` replaces auto-detection; `extra_stacks` adds; unknown names are skipped with a warning. Paths matching `ignore` neither select packs nor count as uncovered. Matching uses `detect-stack.py`'s `load_packs`, `index_files`, `matches_any` and `signal_found`.
+3. **Fallback — manual load** (prepare failed, or an older command with no `rubric:`):
+   1. **Stacks.** Load the union of the profile packs for roots with a changed file and every pack whose `detect.files` globs match a changed path or root manifest (`detect.signals` also qualify). `detect.weak` alone does not select. `stacks: [..]` replaces auto-detection; `extra_stacks` adds.
+   2. **Unknown stacks.** If a changed file matches no pack, apply `../stacks/failure-modes.md` with `../stacks/_generic.md`, list it under `not covered by a stack pack:` in the verdict, and add `pack_suggestions` to the JSON.
+   3. **Domain.** If `domain` is set, load `domains/<domain>.md`, else the legacy `skills/argus/domains/<domain>.md`. If neither exists, say so in the verdict and continue.
+   4. **House rules.** Read each file listed in `house_rules`. They extend the checks; they never lower the materiality gate.
+   5. **Ignore.** Skip paths matching `ignore`, and mention them only if a finding depends on them.
+   6. **Template.** `review-template.md` (pr / local) or `scan-template.md` (scan).
 
 ## Inputs (the command builds this bundle)
 
+- `rubric.md`: the assembled rubric (when prepare succeeded). Read once; see Loading.
+- `diff-index.tsv` and `diff/NNNN.patch`: per-file patches and an index (`n path status added deleted patch_lines head_lines packs ignored`). Prefer these over reading the whole `diff.patch`.
 - `pr.json`: title, body, base and head refs, head SHA, changed files.
-- `diff.patch`: the unified diff at the head SHA.
-- `checkout`: the repo at the head SHA. Read full files there, not only hunks.
+- `diff.patch`: the unified diff at the head SHA (kept for fingerprint / `right_lines`).
+- `checkout`: the repo at the head SHA.
 - `ticket.md`: the linked issue (Linear, GitHub, Jira, …) with its acceptance criteria, or `none`.
 - `prior.md`: earlier review bodies from this tool, with their `argus-finding` ids, or `none`.
 - `replies.md`: author comments posted after the last review, or `none`.
@@ -83,8 +66,10 @@ If an input is missing, say so in the verdict ("ticket not found", "not reviewed
 1. **Ticket → AC list.** Number each acceptance criterion and requirement. After reading the code, mark each one met, not met, or not visible.
 2. **Claims list.** Extract every behavioral claim from the PR description and test plan.
 3. **Read the change.**
-   - Start with the diff, then read the full touched files.
-   - Read callers and callees when a hunk changes a contract.
+   - Start with `diff-index.tsv`, then only the per-file patches you need.
+   - Read code around each hunk (±40 lines, with `offset` and `limit`).
+   - Read a whole file only when `head_lines` ≤ 400, or when a hunk changes a contract (signature, exported symbol, schema, route, config key, message shape), and then search for its callers.
+   - Never re-read a range already in context; send independent reads in one turn.
    - Use a code graph or LSP for blast radius when one exists; plain search otherwise.
 4. **Apply the failure modes.** For every changed path, ask each relevant family's question (FM-01…FM-19), using the loaded stack packs' signals, the domain invariants and the house rules.
 5. **Follow sibling paths.** Every fix must reach every sibling path:
@@ -183,37 +168,12 @@ When `prior.md` exists:
 - **Order:** severity, then the order in which the code runs.
 - **No findings:** use the exact clean sentence from the template.
 
-## Scan mode
-
-Use [scan-template.md](scan-template.md). Walk the entry points that the loaded stack packs list under **Entry points (scan mode)**. For unknown stacks, walk:
-- HTTP routes, webhooks, queue consumers, scheduled jobs and CLI mains;
-- IaC, CI and config files.
-
-Apply these families:
-
-| Family | Rule ids | Evidence bar |
-|---|---|---|
-| `secrets.*` | `committed_live`, `in_logs_or_bundle` | The value grants access. Account ids, emails and queue URLs are **not** secrets. |
-| `infrastructure.*` | `iam_wildcard`, `secrets_in_environment`, `public_resource`† | Cite the policy and the resources it actually reaches. |
-| `injection.*` | `sql`, `command`†, `template`† | Show the untrusted source → string-built sink path. A bound parameter is **not** injection. |
-| `authz.*` | `idor`, `missing_server_check`†, `role_bypass`† | Show the endpoint and the missing server-side check. |
-| `biz.*` | `unauthenticated_webhook`, `race_money`, `no_rate_limit`, `workflow_skip` | Show the reachable entry point and the business effect. |
-| `supply.*` | `unpinned_dependency`†, `secrets_in_environment` | Cite the manifest or build step. |
-
-† Not seen in the calibration scans; added to round out a family. Prefer an observed id.
-
-Scan severity is `critical` or `high` only.
-- **Exploitability:** `unauthenticated remote`, `authenticated low priv` or `authenticated high priv`.
-- **Data at risk:** `business data` or `credentials`.
-
-Dedupe by location and cause. Redact secrets to their first 4 characters plus the length.
-
 ## Checklist
 
 - [ ] Config resolved; stack packs detected; unknown stacks noted
 - [ ] Domain pack and house rules loaded when configured
 - [ ] Ticket AC listed and graded; description claims checked
-- [ ] Full touched files read, plus callers when a contract changed
+- [ ] Diff index and hunk windows read; whole files only by the contract rule; callers when a contract changed
 - [ ] Every relevant FM question asked; sibling paths followed
 - [ ] Each finding passed the gate, with a scenario, Where and Fix
 - [ ] One finding per root cause; prior ids reused

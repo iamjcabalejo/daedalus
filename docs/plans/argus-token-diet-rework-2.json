@@ -1,0 +1,104 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "argus-token-diet-rework-2",
+  "workflow": {
+    "type": "feature",
+    "tier": "standard",
+    "security": "none",
+    "performance": "critical"
+  },
+  "ac": {
+    "format": "bullets",
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "`unquote_git_path` correctly decodes git C-quoted UTF-8 octal escapes (latin-1 → UTF-8 round-trip). `prepare-08b` (or extend prepare-08) covers a path like `\"a/caf\\303\\251.py\"`. (Argus cac7e32-3; parent AC-4)"
+      },
+      {
+        "id": "AC-2",
+        "text": "Parent AC-10 wording matches CI: dedicated `test-argus.sh` step **in addition to** aggregate `test-all.sh` (no false “never calls test-all”). (Argus cac7e32-2)"
+      },
+      {
+        "id": "AC-3",
+        "text": "`scripts/test-argus.sh` gains `role-01`…`role-03` asserting role/`/argus` text for parent AC-6…8; all pass with `test-all --skip detector`."
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "python",
+        "ci-cd"
+      ],
+      "tasks": [
+        {
+          "id": "R1",
+          "layer": "lib",
+          "title": "Fix `unquote_git_path` + prepare-08b fixture/test",
+          "done": false,
+          "files": [
+            ".claude/scripts/argus-prepare.py",
+            "scripts/test-argus.sh",
+            "scripts/fixtures/argus/prepare/"
+          ],
+          "ac": [
+            "AC-1"
+          ]
+        },
+        {
+          "id": "R2",
+          "layer": "lib",
+          "title": "Add role-01…role-03 static procedure tests",
+          "done": false,
+          "files": [
+            "scripts/test-argus.sh"
+          ],
+          "ac": [
+            "AC-3"
+          ]
+        },
+        {
+          "id": "R3",
+          "layer": "lib",
+          "title": "Regenerate plugin if prepare script changed; `build-plugin.sh --check`",
+          "done": false,
+          "files": [
+            "plugins/daedalus/"
+          ],
+          "ac": [
+            "AC-1"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [],
+    "modify": [
+      {
+        "path": ".claude/scripts/argus-prepare.py"
+      },
+      {
+        "path": "scripts/test-argus.sh"
+      },
+      {
+        "path": "scripts/fixtures/argus/prepare/",
+        "note": "UTF-8 quoted path fixture if needed"
+      },
+      {
+        "path": "plugins/daedalus/",
+        "note": "via `build-plugin.sh`"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "no UI-observable AC"
+  }
+}

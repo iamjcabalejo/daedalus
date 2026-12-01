@@ -1,0 +1,46 @@
+{
+  "title": "fixture",
+  "body": "test",
+  "files": [
+    {
+      "path": "src/app.py",
+      "additions": 2,
+      "deletions": 1
+    },
+    {
+      "path": "src/new_mod.py",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "src/old_gone.py",
+      "additions": 0,
+      "deletions": 1
+    },
+    {
+      "path": "src/renamed_to.py",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "path": "src/with space/note.txt",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "path": "src/logo.png",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "package-lock.json",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "path": "src/rules.ex",
+      "additions": 3,
+      "deletions": 0
+    }
+  ]
+}

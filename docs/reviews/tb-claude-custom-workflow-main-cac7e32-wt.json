@@ -1,0 +1,100 @@
+{
+  "schema": "daedalus.review/1",
+  "review_id": "iamjcabalejo/daedalus@main:cac7e32d2e45e8dd5e9ad579544e90c44101b088+wt-964314276e6d",
+  "repo": "iamjcabalejo/daedalus",
+  "branch": "main",
+  "head_sha": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "base_ref": "origin/main",
+  "base_sha": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "merge_base": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "scope": "working-tree",
+  "source_fingerprint": {
+    "overall": "sha256:964314276e6d0ab8739d778c94be0f0ec633fe0949060874cef92ef0faa9bfcd",
+    "roots": {
+      ".": "sha256:964314276e6d0ab8739d778c94be0f0ec633fe0949060874cef92ef0faa9bfcd"
+    }
+  },
+  "claim": {
+    "schema": "daedalus.review-findings/1",
+    "stacks": [
+      "ci-cd",
+      "data-warehouse",
+      "go",
+      "iac",
+      "node-js",
+      "python",
+      "serverless-queues",
+      "web-frontend"
+    ],
+    "uncovered": [
+      ".claude/agents/argus.md",
+      ".claude/commands/argus-scan.md",
+      ".claude/commands/argus.md",
+      ".claude/hooks/session-init.sh",
+      ".claude/skills/argus-rubric/SKILL.md",
+      ".claude/skills/argus-rubric/config.md",
+      ".claude/skills/argus-rubric/scan.md",
+      "ARCHITECTURE.md",
+      "docs/plans/argus-token-diet.md",
+      "plugins/daedalus/agents/argus.md",
+      "plugins/daedalus/commands/argus-scan.md",
+      "plugins/daedalus/commands/argus.md",
+      "plugins/daedalus/skills/argus-rubric/SKILL.md",
+      "plugins/daedalus/skills/argus-rubric/config.md",
+      "plugins/daedalus/skills/argus-rubric/scan.md",
+      "scripts/test-all.sh",
+      "scripts/test-argus.sh",
+      "scripts/test-config.sh"
+    ],
+    "domain": "ticketboat",
+    "ac": {
+      "met": 7,
+      "not_met": 1,
+      "not_visible": 6
+    },
+    "findings": [
+      {
+        "id": "cac7e32-1",
+        "severity": "important",
+        "category": "ownership",
+        "family": "FM-19",
+        "title": "Plugin /argus never pins prepare to ${CLAUDE_PLUGIN_ROOT}/scripts/argus-prepare.py (AC-14)",
+        "path": ".claude/commands/argus.md",
+        "line": 52,
+        "new": true
+      },
+      {
+        "id": "cac7e32-2",
+        "severity": "consider",
+        "category": "ownership",
+        "family": "FM-19",
+        "title": "AC-14 says check.yml never calls test-all.sh, but it still does",
+        "path": ".github/workflows/check.yml",
+        "line": 23,
+        "new": true
+      },
+      {
+        "id": "cac7e32-3",
+        "severity": "consider",
+        "category": "correctness",
+        "family": "FM-11",
+        "title": "Git-quoted non-ASCII paths unquote to mojibake (AC-4 edge)",
+        "path": ".claude/scripts/argus-prepare.py",
+        "line": 185,
+        "new": true
+      }
+    ],
+    "not_reviewed": [
+      "plugins/daedalus-cursor/**",
+      "plugins/daedalus-cursor-qa/**",
+      "cursor/.cursor/**"
+    ],
+    "pack_suggestions": []
+  },
+  "body_path": "docs/reviews/tb-claude-custom-workflow-main-cac7e32-wt.md",
+  "body_sha256": "sha256:74fd6ffe5df55afa9446dd6e60d0119a26feaf2244404b7df051beaa9525de32",
+  "plan_ref": {
+    "path": "docs/plans/argus-token-diet.md",
+    "plan_digest": "sha256:75771747979d04dcf255e320030a3b0ca0413ffe007669f8b73f8effea970d70"
+  }
+}

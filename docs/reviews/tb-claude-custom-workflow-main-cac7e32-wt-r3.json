@@ -1,0 +1,42 @@
+{
+  "schema": "daedalus.review/1",
+  "review_id": "iamjcabalejo/daedalus@main:cac7e32d2e45e8dd5e9ad579544e90c44101b088+wt-06e89c2af026",
+  "repo": "iamjcabalejo/daedalus",
+  "branch": "main",
+  "head_sha": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "base_ref": "origin/main",
+  "base_sha": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "merge_base": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "scope": "working-tree",
+  "source_fingerprint": {
+    "overall": "sha256:06e89c2af02676c22268ad4f1ca2fabcfe9422e382178b0e1745f233fd090639",
+    "roots": {
+      ".": "sha256:06e89c2af02676c22268ad4f1ca2fabcfe9422e382178b0e1745f233fd090639"
+    }
+  },
+  "claim": {
+    "schema": "daedalus.review-findings/1",
+    "stacks": [
+      "python",
+      "ci-cd"
+    ],
+    "uncovered": [],
+    "domain": "ticketboat",
+    "ac": {
+      "met": 3,
+      "not_met": 0,
+      "not_visible": 0
+    },
+    "findings": [],
+    "not_reviewed": [
+      "out-of-focus working-tree trees"
+    ],
+    "pack_suggestions": []
+  },
+  "body_path": "docs/reviews/tb-claude-custom-workflow-main-cac7e32-wt-r3.md",
+  "body_sha256": "sha256:82f19af34783141b1937c92bef4579314392f139d1feffa8a73167f7a6c5d632",
+  "plan_ref": {
+    "path": "docs/plans/argus-token-diet-rework-2.md",
+    "plan_digest": "sha256:3c63e18823056416f9b11414568f8cdb9c9d3a054631c5fb776c26b6309544a9"
+  }
+}

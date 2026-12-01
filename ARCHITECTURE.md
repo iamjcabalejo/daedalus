@@ -34,7 +34,7 @@ flowchart LR
 
 The design rests on three ideas.
 
-1. **One source tree, multiple distributions.** Everything is written once, under `.claude/`. The Claude Code plugin and the Cursor thin layer are generated from it; the script install copies them, so neither output is edited by hand.
+1. **One source tree, multiple distributions.** Everything is written once, under `.claude/`. The Claude Code plugin, the Cursor Plugin (`plugins/daedalus-cursor*`) and the Cursor thin layer are generated from it; the script install copies the thin layer, so no output is edited by hand.
 2. **Facts are detected, not configured.** A read-only detector writes each target project's roots, layers, stack packs and commands to `.workflow/profile.json`. No prompt hard-codes a stack: prompts read the profile and load the matching packs.
 3. **Prompts are the program; scripts are the guardrails.** Behavior lives in Markdown: commands orchestrate, roles do the work, skills hold knowledge and rules hold the always-on contract. Scripts do only the jobs that have to be deterministic: detection, validation, building review bundles, packaging, installing, and the hub's own CI checks.
 
@@ -49,7 +49,7 @@ The design rests on three ideas.
 | `agents/` | Roles | `implementer`, `test-runner`, `argus`, `qa-tester`, `tech-stack-researcher`, `technical-writer` | Spawned by commands through the Agent tool |
 | `skills/` | Knowledge | Process skills (`feature-planning`, `manual-qa`, `ui-mockup`, `flow-tracing`, …), contract skills (`workflow-contract`, `project-profile`, `ticket-adapters`), the `stacks/` packs and `argus-rubric/` | On demand, by name |
 | `hooks/` | Runtime glue | `session-init.sh` (SessionStart) and `audit.sh` (Bash pre/post, Stop, SessionEnd) | Registered in `settings.json` |
-| `scripts/` | Deterministic helpers | `detect-stack.py`, `validate-profile.py`, `argus-bundle.sh`, `daily-git-activity.sh` | Called by hooks and commands |
+| `scripts/` | Deterministic helpers | `detect-stack.py`, `validate-profile.py`, `argus-bundle.sh`, `argus-prepare.py`, `daily-git-activity.sh` | Called by hooks and commands |
 | `settings.json` | Hook registration | Source for the plugin's `hooks/hooks.json` and for the installer's settings merge | — |
 
 The prompts form layers: **command → role → skill → pack section**. A command resolves the profile and config, writes a short brief, and spawns roles. Each role loads only the skills and pack sections its job needs.
@@ -91,6 +91,7 @@ Packs work as both **knowledge and detection rules**: the detector parses their 
 | `.claude/scripts/lib/` | `wfconfig.py` (YAML subset and resolver, §4.4), `config_keys.py` (key registry), `trust.py` (trust store and effective commands, §4.2), `unsafe.py` (the unsafe vocabulary the detector also uses); for artifacts: `schema.py` (the JSON Schema subset validator), `artifacts.py` (registry, canonical JSON and digests, render, check, assemble), `planmd.py` (plan contract fences), `planadopt.py` (0.4.0 plans), `fingerprint.py` (source fingerprint), `evidence.py` (evidence records and freshness), `migrate.py` (N-1 to N upgraders and backups), `gitutil.py` (read-only `git` with fixed environment), `version.py` (`DAEDALUS_VERSION`) | Standard library only, Python 3.8+ |
 | `.claude/scripts/validate-profile.py` | Validates a profile against `skills/project-profile/profile.schema.json` | A thin wrapper over `lib/schema.py`, the documented draft-07 subset that rejects any other keyword when a schema loads |
 | `.claude/scripts/argus-bundle.sh` | Builds a review bundle: PR metadata, diff, checkout at the head SHA, ticket keys, earlier reviews; `--local --working-tree` diffs the working tree. Prints `SCOPE` and `FINGERPRINT` and writes `bundle.json` | Needs `git`, `jq` and a signed-in `gh` |
+| `.claude/scripts/argus-prepare.py` | Builds `<bundle>/rubric.md` and, for `pr`/`local`, `diff/` + `diff-index.tsv` from the bundle, checkout and resolved config | Python 3.8+, stdlib only; imports `detect-stack.py` helpers (no copy). Exit 0 ok, 2 usage, 1 I/O |
 | `.claude/scripts/daily-git-activity.sh` | Local commits and pushes for `/daily-report` | Read-only |
 | `scripts/build-plugin.sh` | Generates `plugins/` and `.claude-plugin/` | `--check` for CI; also fails when `lib/version.py` and the build's `VERSION` differ |
 | `scripts/test-all.sh` and the checks it runs (`test-detector.sh`, `test-config.sh`, `test-trust.sh`, `lint-packs.sh`, `check-generic.sh`, …) | Hub quality gates | See §10 |
@@ -232,14 +233,15 @@ Argus is the read-only reviewer. It has three modes:
 
 ### 6.1 What every run loads
 
-1. **Config:** the chain in §4.4, plus the legacy `.argus.yml` at each level. The run records which files it read, and the saved review notes which file supplied `domain` and `tickets.system`.
-2. **Stack packs:**
+1. **Config:** the chain in §4.4, plus the legacy `.argus.yml` at each level (see `skills/argus-rubric/config.md`). The run records which files it read, and the saved review notes which file supplied `domain` and `tickets.system`.
+2. **Assembled rubric:** after the bundle, `/argus` and `/argus-scan` run `argus-prepare.py`, which writes `rubric.md` (skill core without Loading, failure modes, selected pack Review sections, domain, house rules, template — plus `scan.md` and entry points in scan mode). The reviewer reads that file once. Pack selection follows the skill's Loading contract and reuses `detect-stack.py`'s matchers.
+3. **Stack packs** (how prepare selects them):
    - **Reviews:** the profile's packs for every root that contains a changed file, plus every pack whose `detect` globs or signals match the diff. A first `.sql` migration doesn't make the profile stale, so the diff check always runs.
-   - **Scans:** the detector runs with `--stdout`, and its packs are combined with the saved profile's.
+   - **Scans:** the detector runs with `--stdout`, and its packs are passed as `--stacks`.
    - **Config:** `stacks:` replaces auto-detection; `extra_stacks` adds packs.
-3. **Uncovered code:** files that no pack matches get `_generic.md` and the failure modes, and the output names the languages that had no pack.
-4. **Domain pack and house rules:** `skills/argus-rubric/domains/<domain>.md` adds business invariants and always-critical triggers. `house_rules` files add checks but never lower the materiality gate. Only the domain template is public; real domain packs live in overlays.
-5. **Ignore:** paths that match `ignore` are skipped. By default these are lockfiles and vendored, generated and minified files.
+4. **Uncovered code:** files that no pack matches get `_generic.md`'s Review in the rubric, and the output names the languages that had no pack.
+5. **Domain pack and house rules:** `skills/argus-rubric/domains/<domain>.md` (lookup: `<workspace>/.claude/`, then `~/.claude/`, then the install root; legacy `skills/argus/domains/` too). `house_rules` files add checks but never lower the materiality gate. Only the domain template is public; real domain packs live in overlays.
+6. **Ignore:** paths that match `ignore` are skipped. By default these are lockfiles and vendored, generated and minified files.
 
 ### 6.2 Review checkpoints (`pr` and `local`)
 
@@ -254,18 +256,19 @@ flowchart LR
     V --> P["Post, only with --post"]
 ```
 
-1. **Bundle.** `argus-bundle.sh` collects:
+1. **Bundle and prepare.** `argus-bundle.sh` collects:
    - `pr.json`: title, body, refs, head SHA and changed files;
    - `diff.patch`, plus a checkout at the head SHA;
    - `ticket.md`: the linked ticket, if any;
    - `prior.md`: earlier Argus reviews of this PR;
    - `replies.md`: the author's replies since the last review.
 
-   A missing input is named in the verdict, never guessed. A diff over 6,000 lines triggers a warning that lists the largest files.
+   Then `argus-prepare.py` adds `rubric.md`, and for `pr`/`local` a `diff/` folder of per-file patches plus `diff-index.tsv`. A missing input is named in the verdict, never guessed. A diff over 6,000 lines triggers a warning that lists the largest files.
 2. **Acceptance criteria.** The linked ticket (fetched through `ticket-adapters`) becomes a numbered list; when `/project-manager` runs the review, the plan's AC stand in for the ticket. Each criterion is graded met, not met, or not visible.
 3. **Claims.** Every behavioral claim in the PR description and test plan is listed and checked against the code.
-4. **Read the change.** First the diff, then the full touched files, then callers and callees wherever a contract changes. A code graph or LSP is used for blast radius when one is available.
+4. **Read the change.** Start with `diff-index.tsv`, then only the per-file patches needed; read code around each hunk (±40 lines). Read a whole file only when `head_lines` ≤ 400 or a hunk changes a contract, then search for callers. Never re-read a range already in context; budget soft tool turns (≤30, or ≤45 when `diff_lines` > 1,500) and disclose unread files. A code graph or LSP is used for blast radius when one is available.
 5. **Failure modes.** Each changed path is checked against every relevant family in §6.4, using the packs' Review sections, the domain invariants and the house rules.
+
 6. **Sibling paths.** A fix has to reach every sibling path:
    - create, update, delete and transfer;
    - legacy and new request shapes;
@@ -490,7 +493,10 @@ D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and
 
 ## 14. Status and known gaps
 
-- **Cursor thin layer (Phase C).** `scripts/build-cursor.sh` regenerates `cursor/.cursor/` from `.claude/` plus `cursor-overrides/` (always-apply rules, stack-pack `.mdc` rules, command skills, readonly `argus`/`qa-tester`, `mcp.json`, `hooks.json`). `install.sh --cursor` copies that tree. Cursor still imports `.claude/agents`, `.claude/skills` and settings hooks; the thin layer is only what Cursor cannot read from `.claude/`. CI runs `build-cursor.sh --check`.
+- **Cursor distributions (Phase C + Cursor Plugins).** `scripts/build-cursor.sh` regenerates:
+  - `cursor/.cursor/` — thin layer for `install.sh --cursor` (always-apply rules, stack-pack `.mdc` rules, command skills, readonly `argus`/`qa-tester`, `mcp.json`, `hooks.json`). Cursor still imports `.claude/` when that tree is present; the thin layer is only what Cursor cannot read from `.claude/`.
+  - `plugins/daedalus-cursor/` and `plugins/daedalus-cursor-qa/` — self-contained **Cursor Plugins** (`.cursor-plugin/plugin.json`, rules, agents, commands, skills, hooks with `${CURSOR_PLUGIN_ROOT}`, scripts). Repo-root `.cursor-plugin/marketplace.json` lists both for Customize / team marketplaces.
+  CI runs `build-cursor.sh --check`.
 - **Codex output** is deferred (D7).
 - **Command trust and the security keys are prompt-followed until P2.** The resolver and the effective command set are deterministic, but the guard and `exec.py` that enforce them arrive in P2 (§11).
 - **Workflow runtime (P1c, 0.5.0)** is landed: run store, journal, state machine, reconciliation, `/project-manager` wiring. Spawn admission, round caps, budgets and the `Stop`-hook completion check are P2. Risk tiers beyond P1's raise-only rule, TDD `red` states and workflow types are P3. Write-scope enforcement and isolation are P4.

@@ -1,0 +1,245 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "argus-token-diet",
+  "workflow": {
+    "type": "Refactor",
+    "security": "none",
+    "performance": "critical"
+  },
+  "ac": {
+    "format": "bullets",
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "Rubric built by script (pr, local). Given a bundle, the resolved config and mode `pr` or `local`, when `/argus` runs `argus-prepare.py`, then `<bundle>/rubric.md` holds these parts in this order, each preceded by `<!-- rubric-part: <source> -->`:\n1. `skills/argus-rubric/SKILL.md` without its frontmatter and without `## Loading`;\n2. `skills/stacks/failure-modes.md`, whole;\n3. the `## Review` section of each selected pack, sorted by name;\n4. the `## Review` section of `_generic.md`, when any non-ignored changed file is uncovered;\n5. the domain pack `skills/argus-rubric/domains/<domain>.md`, when the domain isn't `none`. It's looked up in this order, first hit wins: `<workspace>/.claude/`, then `~/.claude/` (where both the script install and the plugin-install guide put overlay packs, [writing-an-overlay.md:37](../guides/writing-an-overlay.md)), then the script's own root;\n6. each `house_rules` file, read from the checkout;\n7. `review-template.md`.\n\nA first-line header comment lists `mode`, `packs`, `uncovered`, `domain` (`loaded:<path>`, `missing` or `none`, where `<path>` starts with `<workspace>`, `~` or `<root>`, never an absolute user path) and `missing_house_rules`. The same inputs, workspace and home folder give byte-identical output."
+      },
+      {
+        "id": "AC-2",
+        "text": "Scan rubric. With mode `scan`, the parts are: the SKILL core, `scan.md`, `failure-modes.md`, each selected pack's `## Review` and `## Entry points (scan mode)`, `_generic.md`'s `## Review` (always: scans can't know coverage), the domain pack, `scan-template.md`. No diff split."
+      },
+      {
+        "id": "AC-3",
+        "text": "Pack selection follows the skill's rules.\n- Selected = the profile packs of roots that contain a changed file ∪ packs whose `detect.files` match a changed path or a root manifest in the checkout ∪ packs whose `detect.signals` appear in the diff's added lines.\n- `detect.weak` alone never selects a pack; once a pack is selected, its `files` and `weak` globs both count for coverage.\n- `stacks: [..]` replaces auto-detection; `extra_stacks` adds; an unknown pack name prints a `WARNING` and is skipped.\n- Files matching `ignore` neither select packs nor count as uncovered.\n- Matching imports `detect-stack.py`'s `load_packs`, `index_files`, `matches_any` and `signal_found`; it doesn't copy them, so the detector and Argus can't drift."
+      },
+      {
+        "id": "AC-4",
+        "text": "Diff split. `<bundle>/diff/NNNN.patch` holds one file's patch each, in diff order, and `<bundle>/diff-index.tsv` has the header `n path status added deleted patch_lines head_lines packs ignored`.\n- Concatenating the patches in order reproduces `diff.patch` byte for byte.\n- Additions, deletions, renames, binary files and paths with spaces or git-quoted characters are handled; `head_lines` is `0` for a deletion and `-` for a binary file.\n- `diff.patch` stays: `right_lines` and P1b's fingerprint use it."
+      },
+      {
+        "id": "AC-5",
+        "text": "Skill split. `SKILL.md` keeps the review core. The Configuration section moves verbatim to `skills/argus-rubric/config.md`, and Scan mode to `skills/argus-rubric/scan.md`. `## Loading` is rewritten: `rubric.md` is what the reviewer loads, the AC-3 rules are the script's contract, and the manual load is the fallback. Every heading that existed before the split exists in exactly one of the three files, and no reference to a moved section points at `SKILL.md`."
+      },
+      {
+        "id": "AC-6",
+        "text": "One rubric read (ship). When the brief names `rubric:` and the file exists, `argus` reads it once and opens none of its sources. When it's missing (prepare failed, or an older command), `argus` loads the sources as today, and `/argus` writes `Rubric: manual (<reason>)` in the Run notes. The review JSON doesn't change. Role and `/argus` text encode this; transcript measurement is [argus-token-diet-eval.md](argus-token-diet-eval.md) AC-5."
+      },
+      {
+        "id": "AC-7",
+        "text": "Scoped reads (ship). The role's procedure encodes: read `diff-index.tsv` first, then only needed per-file patches; hunk windows ±40 lines with `offset`/`limit`; whole file only when `head_lines` ≤ 400 or a contract change (then search callers); never re-read a range already in context; batch independent reads. Median re-read measurement is eval AC-5 (bench `repeated_reads` is not used)."
+      },
+      {
+        "id": "AC-8",
+        "text": "Soft turn budget (ship). `argus` aims for ≤ 30 tool turns, or ≤ 45 when `diff_lines` > 1,500; at the budget it stops, writes the review, and lists unread files in `not_reviewed` and the verdict. No `maxTurns` (P2). Transcript proof is eval AC-5."
+      },
+      {
+        "id": "AC-9",
+        "text": "Usage report. `scripts/argus-usage.py` lists each argus subagent run (agent type ending in `argus`) with:\n- turns, first-turn context, final context, summed input and output (exact, from `message.usage`);\n- approximate tool-result tokens by bucket: rubric, bundle, code read, search, shell;\n- rubric source reads and re-read ranges.\n\nIt takes `--projects <dir>` (repeatable; default `~/.claude/projects`), `--since` and `--until` (ISO timestamps, compared with each run's first event), `--project <path substring>` and `--json`. It prints paths and counts only: never tool-result text, and only the program name of a Bash command. Tests use fixture transcripts."
+      },
+      {
+        "id": "AC-10",
+        "text": "Shipped and checked.\n- `scripts/build-plugin.sh` regenerates `plugins/daedalus/` with the new script and skill files and rewritten paths (`${CLAUDE_PLUGIN_ROOT}/scripts/argus-prepare.py`).\n- `scripts/test-all.sh` gains an `argus` check (`scripts/test-argus.sh`) and passes with `--skip detector`; `check-generic.sh`, `lint-packs.sh` and `build-plugin.sh --check` pass.\n- CI runs `scripts/test-argus.sh` as its **own** step in [check.yml](../../.github/workflows/check.yml) (in addition to the aggregate `scripts/test-all.sh` hub step) so a detector change that breaks the AC-3 import fails CI even if `test-all` is later split. `/argus` Phase C validation rules and the review body format are unchanged."
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "python",
+        "ci-cd"
+      ],
+      "tasks": [
+        {
+          "id": "T1",
+          "layer": "lib",
+          "title": "`scripts/argus-usage.py` (AC-9), with fixtures in `scripts/fixtures/argus/transcripts/`: two synthetic runs in a fixture projects folder, one loading the rubric sources with one re-read, one reading `rubric.md` and two hunk windows of the same file (not a re-read), and a planted canary string in a tool result.",
+          "done": true,
+          "files": [],
+          "ac": [
+            "AC-9"
+          ]
+        },
+        {
+          "id": "T2",
+          "layer": "lib",
+          "title": "Baseline: run `python3 -I scripts/argus-usage.py --since 2026-11-24T00:00Z --until 2026-11-25T20:05Z` (the §1 cutoff) and write the summary table (run ids and counts, no paths, no content) into §12.",
+          "done": true,
+          "files": [],
+          "ac": []
+        },
+        {
+          "id": "T3",
+          "layer": "lib",
+          "title": "`.claude/scripts/argus-prepare.py`: CLI, detector import, selection (AC-3), section extraction, rubric (AC-1, AC-2), diff split and index (AC-4).",
+          "done": true,
+          "files": [],
+          "ac": [
+            "AC-1",
+            "AC-2",
+            "AC-3",
+            "AC-4"
+          ]
+        },
+        {
+          "id": "T4",
+          "layer": "lib",
+          "title": "`scripts/test-argus.sh` and fixtures in `scripts/fixtures/argus/prepare/` (a small checkout tree, `pr.json`, a `diff.patch` with an addition, modification, deletion, rename, binary file and a path with a space, a profile, a house-rules file); cases in §5.",
+          "done": true,
+          "files": [],
+          "ac": []
+        },
+        {
+          "id": "T5",
+          "layer": "lib",
+          "title": "Split `SKILL.md` into `SKILL.md`, `config.md` and `scan.md` (§3.6); rewrite `## Loading`; update the layer table and Inputs.",
+          "done": true,
+          "files": [],
+          "ac": []
+        },
+        {
+          "id": "T6",
+          "layer": "lib",
+          "title": "`rg -n \"Configuration section|Scan mode|argus-rubric/SKILL.md\" .claude ARCHITECTURE.md README.md`, and fix each reference that now points to the wrong file.",
+          "done": true,
+          "files": [],
+          "ac": []
+        },
+        {
+          "id": "T7",
+          "layer": "lib",
+          "title": "`.claude/agents/argus.md` (§3.7).",
+          "done": true,
+          "files": [],
+          "ac": [
+            "AC-6",
+            "AC-7",
+            "AC-8"
+          ]
+        },
+        {
+          "id": "T8",
+          "layer": "lib",
+          "title": "`.claude/commands/argus.md` (§3.8).",
+          "done": true,
+          "files": [],
+          "ac": [
+            "AC-6"
+          ]
+        },
+        {
+          "id": "T9",
+          "layer": "lib",
+          "title": "`.claude/commands/argus-scan.md` (§3.8).",
+          "done": true,
+          "files": [],
+          "ac": []
+        },
+        {
+          "id": "T10",
+          "layer": "lib",
+          "title": "`ARCHITECTURE.md`: the scripts tables (`:46`, `:84`) gain `argus-prepare.py`; review flow steps 1 and 4 (`:214–227`) describe the rubric, the diff index and scoped reads.",
+          "done": true,
+          "files": [],
+          "ac": []
+        },
+        {
+          "id": "T11",
+          "layer": "lib",
+          "title": "`scripts/test-all.sh`: `run_check argus scripts/test-argus.sh` before `lint-packs`, and the header comment's check list. `.github/workflows/check.yml`: a dedicated `Argus prepare and usage tests` step (AC-10).",
+          "done": true,
+          "files": [],
+          "ac": [
+            "AC-10"
+          ]
+        },
+        {
+          "id": "T12",
+          "layer": "lib",
+          "title": "`bash scripts/build-plugin.sh`, then `bash scripts/build-plugin.sh --check`.",
+          "done": true,
+          "files": [],
+          "ac": [
+            "AC-10"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [
+      {
+        "path": ".claude/scripts/argus-prepare.py"
+      },
+      {
+        "path": ".claude/skills/argus-rubric/config.md"
+      },
+      {
+        "path": ".claude/skills/argus-rubric/scan.md"
+      },
+      {
+        "path": "scripts/argus-usage.py"
+      },
+      {
+        "path": "scripts/test-argus.sh"
+      },
+      {
+        "path": "scripts/fixtures/argus/prepare/",
+        "note": "prepare fixtures (checkout, pr.json, diff.patch, profile, house rules)"
+      },
+      {
+        "path": "scripts/fixtures/argus/transcripts/",
+        "note": "usage-report fixture transcripts"
+      }
+    ],
+    "modify": [
+      {
+        "path": ".claude/skills/argus-rubric/SKILL.md"
+      },
+      {
+        "path": ".claude/agents/argus.md"
+      },
+      {
+        "path": ".claude/commands/argus.md"
+      },
+      {
+        "path": ".claude/commands/argus-scan.md"
+      },
+      {
+        "path": "ARCHITECTURE.md"
+      },
+      {
+        "path": "scripts/test-all.sh"
+      },
+      {
+        "path": ".github/workflows/check.yml"
+      },
+      {
+        "path": "plugins/daedalus/",
+        "note": "regenerated by `build-plugin.sh`"
+      },
+      {
+        "path": "docs/plans/argus-token-diet.md",
+        "note": "§12 (T2; eval fills the rest)"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "no UI-observable AC"
+  }
+}

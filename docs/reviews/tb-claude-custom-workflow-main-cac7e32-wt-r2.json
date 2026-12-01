@@ -1,0 +1,68 @@
+{
+  "schema": "daedalus.review/1",
+  "review_id": "iamjcabalejo/daedalus@main:cac7e32d2e45e8dd5e9ad579544e90c44101b088+wt-3455ac2362b1",
+  "repo": "iamjcabalejo/daedalus",
+  "branch": "main",
+  "head_sha": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "base_ref": "origin/main",
+  "base_sha": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "merge_base": "cac7e32d2e45e8dd5e9ad579544e90c44101b088",
+  "scope": "working-tree",
+  "source_fingerprint": {
+    "overall": "sha256:3455ac2362b14cfce00afc7e3e041f00ae98b089ddb0d44d92a5387d8cb917a8",
+    "roots": {
+      ".": "sha256:3455ac2362b14cfce00afc7e3e041f00ae98b089ddb0d44d92a5387d8cb917a8"
+    }
+  },
+  "claim": {
+    "schema": "daedalus.review-findings/1",
+    "stacks": [
+      "ci-cd",
+      "go",
+      "iac",
+      "python"
+    ],
+    "uncovered": [
+      ".claude/commands/argus.md",
+      ".claude/commands/argus-scan.md",
+      "plugins/daedalus/commands/argus.md",
+      "plugins/daedalus/commands/argus-scan.md"
+    ],
+    "domain": "ticketboat",
+    "ac": {
+      "met": 1,
+      "not_met": 0,
+      "not_visible": 0
+    },
+    "findings": [
+      {
+        "id": "cac7e32-2",
+        "severity": "consider",
+        "category": "ownership",
+        "family": "FM-19",
+        "title": "AC-14 says check.yml never calls test-all.sh, but it still does",
+        "path": ".github/workflows/check.yml",
+        "line": 23,
+        "new": false
+      },
+      {
+        "id": "cac7e32-3",
+        "severity": "consider",
+        "category": "correctness",
+        "family": "FM-11",
+        "title": "Git-quoted non-ASCII paths unquote to mojibake (AC-4 edge)",
+        "path": ".claude/scripts/argus-prepare.py",
+        "line": 185,
+        "new": false
+      }
+    ],
+    "not_reviewed": [],
+    "pack_suggestions": []
+  },
+  "body_path": "docs/reviews/tb-claude-custom-workflow-main-cac7e32-wt-r2.md",
+  "body_sha256": "sha256:8b3a8cae90811084854fed4c35655e063df6e864d48bb5b30fcd3af8c244df7c",
+  "plan_ref": {
+    "path": "docs/plans/argus-token-diet-rework-1.md",
+    "plan_digest": "sha256:175cc7dd2eec1b17a1669ec494d9f15b40f5e5b070b5fd88fae2445577f24b83"
+  }
+}

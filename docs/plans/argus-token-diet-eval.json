@@ -1,0 +1,130 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "argus-token-diet-eval",
+  "workflow": {
+    "type": "feature",
+    "tier": "standard",
+    "security": "none",
+    "performance": "critical"
+  },
+  "ac": {
+    "format": "bullets",
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "Quality gate (bench). On `bench/review/` (19 defect + 6 clean) at **k = 5**, new arm vs `daedalus-0.4.0`: no lost defect (baseline ≥3/5 tp, new ≤2/5); median recall, precision and severity accuracy each ≥ baseline median minus noise band; clean-task FPs ≤ baseline max. (parent AC-9)"
+      },
+      {
+        "id": "AC-2",
+        "text": "Token gate (bench). Same run: median argus tokens (summed input+output over argus subagent turns via `argus-usage.py`) ≥ 30% below baseline. (parent AC-10)"
+      },
+      {
+        "id": "AC-3",
+        "text": "Effort decided by evidence. Probe `effort: medium` on the pinned CLI; ship it only if the AC-1 gate still passes. Record in parent §12. (parent AC-11)"
+      },
+      {
+        "id": "AC-4",
+        "text": "Real-PR check. One product PR (300–1,500 lines): new plugin ≤ 40 turns, ≥ 40% fewer summed input tokens, one `rubric.md` read, no lost critical/important vs old. (parent AC-12)"
+      },
+      {
+        "id": "AC-5",
+        "text": "Transcript proof of role behavior. Over T15/T16 argus transcripts: one `rubric.md` read and zero rubric-source reads; median re-read ranges ≤ half baseline; turns within soft budget or `not_reviewed` disclosed. (parent AC-6…8 measurement)"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "python",
+        "ci-cd"
+      ],
+      "tasks": [
+        {
+          "id": "E1",
+          "layer": "lib",
+          "title": "Bench arms `daedalus-argus-diet.json` and optional `daedalus-argus-diet-medium.json`; `python3 bench/run.py validate bench/arms`",
+          "done": false,
+          "files": [],
+          "ac": [
+            "AC-1",
+            "AC-3"
+          ]
+        },
+        {
+          "id": "E2",
+          "layer": "lib",
+          "title": "Effort probe (k=1); keep or drop medium arm",
+          "done": false,
+          "files": [],
+          "ac": [
+            "AC-3"
+          ]
+        },
+        {
+          "id": "E3",
+          "layer": "lib",
+          "title": "Bench run k=5 with maintainer budget; fill parent §12 quality/token tables",
+          "done": false,
+          "files": [],
+          "ac": [
+            "AC-1",
+            "AC-2",
+            "AC-5"
+          ]
+        },
+        {
+          "id": "E4",
+          "layer": "lib",
+          "title": "Real-PR check; Skill-tool probe optional",
+          "done": false,
+          "files": [],
+          "ac": [
+            "AC-4",
+            "AC-5"
+          ]
+        },
+        {
+          "id": "E5",
+          "layer": "lib",
+          "title": "Write decisions into parent §12; set or unset `effort: medium`",
+          "done": false,
+          "files": [],
+          "ac": [
+            "AC-3"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [
+      {
+        "path": "bench/arms/daedalus-argus-diet.json"
+      },
+      {
+        "path": "bench/arms/daedalus-argus-diet-medium.json",
+        "note": "only if effort probe warrants it"
+      }
+    ],
+    "modify": [
+      {
+        "path": "docs/plans/argus-token-diet.md",
+        "note": "§12 evaluation notes"
+      },
+      {
+        "path": ".claude/agents/argus.md",
+        "note": "only if AC-3 ships `effort: medium`"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "no UI; operator bench/PR evaluation instead"
+  }
+}

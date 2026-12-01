@@ -16,11 +16,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # One step runs every hub check (AC-14): detector matrix (public and synthetic rows; private rows skip without
+      # One step runs every hub check: detector matrix (public and synthetic rows; private rows skip without
       # matrix.local.json), probe and benchmark harnesses (offline: no credentials, no model, no docker), config and
-      # trust tests, shell and Python 3.8 syntax, pack lint, the generic check and the plugin build check.
-      # It continues past a failure, prints a summary, and exits 1 if any check failed.
+      # trust tests, shell and Python 3.8 syntax, argus prepare/usage, pack lint, the generic check and the plugin
+      # build check. It continues past a failure, prints a summary, and exits 1 if any check failed.
       - name: Hub checks (scripts/test-all.sh)
         env:
           WORKFLOW_MATRIX_CACHE: ${{ runner.temp }}/workflow-matrix
         run: scripts/test-all.sh
+      # Argus prepare + usage also run as their own step so a detector change that breaks the AC-3 import fails CI
+      # even if someone later splits test-all (argus-token-diet AC-14).
+      - name: Argus prepare and usage tests
+        run: scripts/test-argus.sh

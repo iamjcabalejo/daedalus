@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 - **Token policy:** `.claude/rules/token-policy.md`. Build the bundle, hand it off, and validate what comes back. Do not re-review the code yourself.
 - **Graphify:** Diff-first (`.claude/rules/graphify.md`). The reviewer queries only for blast radius.
-- **Skill:** `argus-rubric`, in `skills/argus-rubric/` of the same `.claude/` folder: the core `SKILL.md`, `domains/`, `review-template.md` and `config-template.yml`.
+- **Skill:** `argus-rubric`, in `skills/argus-rubric/` of the same `.claude/` folder. This command reads [`config.md`](../skills/argus-rubric/config.md) and `config-template.yml`; the reviewer reads `rubric.md` (assembled by `argus-prepare.py`).
 
 ## Target
 
@@ -31,7 +31,7 @@ If the arguments are empty, ask for the PR and stop.
 
 ## Phase A — Config and bundle
 
-0. **Resolve config.**
+0. **Resolve config.** Follow the rules in [`config.md`](../skills/argus-rubric/config.md).
    - Run `python3 -I <scripts>/workflow.py config resolve --json --repo <repo> --workspace <folder you were started from>`, where `<scripts>` is the `scripts/` folder step 1 names and the repo is the checkout, or the current repo for `--local`. It reads every level, including the legacy `.argus.yml` files, and applies the merge rules; don't read or combine config files yourself.
    - Exit code 3 is a configuration error: show its code, file, line and fix, and stop.
    - Fill the brief's `config` from `values` (`stacks`, `extra_stacks`, `domain`, `ignore`, `house_rules`, `review.*`), and `config.sources` from `sources` (level and path). For Phase C, `provenance` names the file that supplied `domain` and `tickets.system` (its `source`, or "default"). Never create a config file in a product repo.
@@ -49,7 +49,12 @@ If the arguments are empty, ask for the PR and stop.
    - **A plan instead of a ticket** (`/project-manager` passes the plan path): use the plan's Acceptance criteria as the ticket.
 
    Write the first ticket that resolves to `<BUNDLE>/ticket.md` as `# <KEY>: <title>` followed by the description. If none resolve, leave `none` and note "no linked ticket".
-3. **Size check.** If `DIFF_LINES` is over 6,000, tell the user, list the largest files from `pr.json`, and continue. The reviewer will disclose any files it could not read.
+3. **Prepare rubric and diff index.** Run `python3 -I .claude/scripts/argus-prepare.py` (plugin installs prefer `${CLAUDE_PLUGIN_ROOT}/scripts/argus-prepare.py` over `$HOME/.claude/scripts/`; otherwise use the workspace or `~/.claude` copy, same path rule as `argus-bundle.sh`):
+   ```
+   python3 -I .claude/scripts/argus-prepare.py --bundle <BUNDLE> --checkout <CHECKOUT> --mode <pr|local> --workspace <folder you were started from> --profile-packs <csv or empty> --stacks <auto|csv> --extra-stacks <csv> --domain <name|none> --house-rules <csv> --ignore <csv>
+   ```
+   Keep its `KEY=value` lines (`RUBRIC`, `RUBRIC_CHARS`, `PACKS`, `UNCOVERED`, `DOMAIN`, `DOMAIN_PATH`, `MISSING`, `DIFF_INDEX`) and any `WARNING`. On failure, show the error, continue without a rubric, and note the reason for the Run notes (`Rubric: manual (<reason>)`).
+4. **Size check.** If `DIFF_LINES` is over 6,000, tell the user, list the largest files from `pr.json`, and continue. The reviewer will disclose any files it could not read.
 
 ## Phase B — Review
 
@@ -61,6 +66,9 @@ bundle: <BUNDLE>
 checkout: <CHECKOUT>
 review_id: <REVIEW_ID>
 sha7: <SHA7>
+rubric: <RUBRIC or omit when prepare failed>
+diff_index: <DIFF_INDEX or omit when prepare failed>
+diff_lines: <DIFF_LINES>
 config:
   sources: [<level and path of each file config resolve read>]
   stacks: <auto | [..]>
@@ -71,7 +79,7 @@ config:
   house_rules: [..]
   severity: {overrides: [..], critical_triggers: [..]}
   review: {header: "<header>", max_findings: <n>}
-Load the argus-rubric skill first: SKILL.md, skills/stacks/failure-modes.md, the Review sections of profile_packs plus the packs whose detect globs match the diff, domains/<domain>.md, house rules, review-template.md. Diff-first graphify budget; plain search if no graph.
+Read rubric.md once; it is the whole rubric. Follow the read rules and the turn budget in your role file. Diff-first graphify budget; plain search if no graph.
 Return the review body, then the json block (`daedalus.review-findings/1`, `schema` field set).
 ```
 
@@ -88,7 +96,11 @@ Never pass `<COMPARE>` or its contents to the reviewer.
    - If there are no findings, the clean sentence is present.
 2. **Check the json block.** Write the reviewer's reply to a temporary file and run `python3 -I <artifacts> extract --kind review-findings < <reply>` (`<artifacts>` is `${CLAUDE_PLUGIN_ROOT}/scripts/artifacts.py` in a plugin install, otherwise `scripts/artifacts.py` in the `.claude/` folder this command was loaded from). Exit code 3 prints the errors; a missing block, invalid JSON, a wrong `schema` or a schema error counts as a failure.
 3. **If a body rule or the json block fails**, send the reviewer **one** follow-up via SendMessage (the same agent) that names every failure of both kinds (body rules and json errors) together. Accept the second answer: re-run steps 1-2 on it. If the body rules still fail, note the remaining issue in the reply and continue. If the json block is still invalid, stop with `E_ROLE_OUTPUT_INVALID` and the errors; save nothing.
-4. **Save** the body (without the json block) to `docs/reviews/<repo>-<N>-<sha7>.md` (`-wt` suffix on `--working-tree`). Create `docs/reviews/` if needed. At the end of the file add a `<details><summary>Run notes</summary>` block with the line `Config: domain <value> from <file>; tickets.system <value> from <file>` (write "default" when no file set it) and a link line `Findings JSON: [<name>.json](<name>.json)` (the sibling record, same folder). Neither is posted. The json block itself is not pasted into the Markdown.
+4. **Save** the body (without the json block) to `docs/reviews/<repo>-<N>-<sha7>.md` (`-wt` suffix on `--working-tree`). Create `docs/reviews/` if needed. At the end of the file add a `<details><summary>Run notes</summary>` block with:
+   - `Config: domain <value> from <file>; tickets.system <value> from <file>` (write "default" when no file set it);
+   - `Rubric: bundle | manual (<reason>) · packs <PACKS> · domain pack <DOMAIN_PATH | missing | none> · ~<RUBRIC_CHARS/4> tokens`;
+   - a link line `Findings JSON: [<name>.json](<name>.json)` (the sibling record, same folder).
+   Neither is posted. The json block itself is not pasted into the Markdown. When `DOMAIN=missing`, also say so in the reply next to the config line.
 5. **Assemble the record.** Save the json block to a temporary file and run `python3 -I <artifacts> review-assemble --bundle <BUNDLE> --findings <block file> --body docs/reviews/<name>.md [--plan <plan path>]` (pass `--plan` when the ticket context is a plan). It writes `docs/reviews/<name>.json` (`daedalus.review/1`): the bundle's scope and fingerprint, the claim and the body's digest, then checks the body against it. Never copy a digest or fingerprint by hand. `E_REVIEW_DISAGREES` means a finding id or severity differs between the body and the block: send the one follow-up (step 3) if you haven't used it, else stop and show the differences. With `--compare`, Phase D appends to the Markdown, so re-run this step after it (the digest covers the whole file).
 
 ## Phase D — Compare (only with `--compare`)
