@@ -16,6 +16,8 @@
 set -euo pipefail
 HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$HUB"
+# Keep hub/plugin trees free of bytecode so build-plugin/build-cursor --check stay deterministic.
+export PYTHONDONTWRITEBYTECODE=1
 
 skip=" "
 while [ "$#" -gt 0 ]; do

@@ -41,8 +41,10 @@ def run_py(script: Path, args: List[str], env: Optional[Dict[str, str]] = None) 
     e = dict(os.environ)
     if env:
         e.update(env)
+    # -B: importing sibling modules (e.g. detect-stack from plugins/daedalus/scripts/) must not
+    # leave __pycache__ that would fail build-plugin.sh --check.
     return subprocess.run(
-        [sys.executable, "-I", str(script), *args],
+        [sys.executable, "-I", "-B", str(script), *args],
         capture_output=True,
         text=True,
         env=e,
