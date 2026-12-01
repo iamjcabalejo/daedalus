@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="311 80 160 160" role="img" aria-labelledby="title desc">
+  <title id="title">Daedalus</title>
+  <desc id="desc">Daedalus mark: exact labyrinth geometry from docs/assets/daedalus-banner.svg.</desc>
+  <rect x="311" y="80" width="160" height="160" fill="#FBFAF6"/>
+  <!-- Copied verbatim from the README banner mark (stroke-width 8, center 391,160). -->
+  <g fill="none" stroke="#14213D" stroke-width="8" stroke-linecap="round">
+    <path d="M406.01 103.98 A58 58 0 1 1 375.99 103.98"/>
+    <path d="M379.01 199.21 A41 41 0 1 1 402.99 199.21"/>
+    <path d="M414.87 157.49 A24 24 0 1 1 405.11 140.58"/>
+    <line x1="355.49" y1="180.50" x2="340.77" y2="189.00"/>
+    <line x1="426.51" y1="180.50" x2="441.23" y2="189.00"/>
+    <line x1="370.22" y1="148.00" x2="355.49" y2="139.50"/>
+  </g>
+  <circle cx="391" cy="160" r="9" fill="#C8902E"/>
+</svg>

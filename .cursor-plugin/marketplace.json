@@ -11,12 +11,14 @@
     {
       "name": "daedalus",
       "source": "./plugins/daedalus-cursor",
-      "description": "Plug-and-play Plan → Code → Review → QA workflow for Cursor: detects each project's stacks and commands into .workflow/profile.json, plans per layer, implements with stack packs, tests with safe commands, and reviews with Argus. Browser QA is the daedalus-qa companion."
+      "description": "Plug-and-play Plan → Code → Review → QA workflow for Cursor: detects each project's stacks and commands into .workflow/profile.json, plans per layer, implements with stack packs, tests with safe commands, and reviews with Argus. Browser QA is the daedalus-qa companion.",
+      "logo": "./plugins/daedalus-cursor/assets/logo.png"
     },
     {
       "name": "daedalus-qa",
       "source": "./plugins/daedalus-cursor-qa",
-      "description": "Browser QA companion for daedalus on Cursor: the qa-tester role, the manual-qa skill and /manual-test, with the Playwright MCP server. Install only for projects with a UI."
+      "description": "Browser QA companion for daedalus on Cursor: the qa-tester role, the manual-qa skill and /manual-test, with the Playwright MCP server. Install only for projects with a UI.",
+      "logo": "./plugins/daedalus-cursor-qa/assets/logo.png"
     }
   ]
 }

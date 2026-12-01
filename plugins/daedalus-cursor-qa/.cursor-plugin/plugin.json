@@ -14,7 +14,7 @@
     "playwright",
     "browser-testing"
   ],
-  "logo": "assets/logo.svg",
+  "logo": "assets/logo.png",
   "agents": "agents",
   "skills": "skills",
   "commands": "commands",

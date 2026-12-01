@@ -17,7 +17,7 @@
     "stack-detection",
     "argus"
   ],
-  "logo": "assets/logo.svg",
+  "logo": "assets/logo.png",
   "rules": "rules",
   "agents": "agents",
   "skills": "skills",

@@ -10,5 +10,6 @@
     "qa",
     "playwright",
     "browser-testing"
-  ]
+  ],
+  "icon": "./assets/logo.png"
 }

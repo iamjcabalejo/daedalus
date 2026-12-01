@@ -42,6 +42,8 @@ QA_SCRIPTS = ("workflow.py", "detect-stack.py", "artifacts.py", "lib/")
 SCHEMA_SRC = ".claude/skills/workflow-artifacts/schemas/"
 QA_SCHEMA_DEST = "scripts/schemas"
 PLAYWRIGHT = {"command": "npx", "args": ["-y", "@playwright/mcp@latest"]}
+# Square mark for Claude plugin listings (PNG 512–2048; Anthropic's directory rejects SVG).
+LOGO_SRC = hub / "docs" / "assets" / "daedalus-icon.png"
 # A `.claude/<kind>/` path written as a project-relative reference (not ~/.claude/, $HOME/.claude/ or <root>/.claude/).
 REF = re.compile(r"(`?)(?<![\w/~}$])\.claude/(rules|skills|commands|agents|scripts)/([A-Za-z0-9_.-]+)?((?:/[A-Za-z0-9_.<>-]+)*)/?(`?)")
 
@@ -192,10 +194,15 @@ def build(out: Path) -> None:
         QA: "Browser QA companion for daedalus: the qa-tester role, the manual-qa skill and /manual-test, with the "
             "Playwright MCP server. Install only for projects with a UI.",
     }
+    if LOGO_SRC.is_file():
+        for root in roots.values():
+            put(root / "assets" / "logo.png", LOGO_SRC.read_bytes())
     for name, root in roots.items():
         manifest = {"name": name, "version": VERSION, "description": meta[name], "author": {"name": OWNER}, "repository": REPO_URL,
                     "keywords": ["workflow", "planning", "code-review", "testing", "stack-detection"] if name == MAIN
                     else ["qa", "playwright", "browser-testing"]}
+        if LOGO_SRC.is_file():
+            manifest["icon"] = "./assets/logo.png"
         put(root / ".claude-plugin" / "plugin.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     put(roots[MAIN] / "hooks" / "hooks.json", json.dumps(hooks_json(), indent=2) + "\n")
     put(roots[QA] / ".mcp.json", json.dumps({"mcpServers": {"playwright": PLAYWRIGHT}}, indent=2) + "\n")

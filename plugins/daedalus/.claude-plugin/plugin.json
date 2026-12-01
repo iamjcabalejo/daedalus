@@ -12,5 +12,6 @@
     "code-review",
     "testing",
     "stack-detection"
-  ]
+  ],
+  "icon": "./assets/logo.png"
 }
