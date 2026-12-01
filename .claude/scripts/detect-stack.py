@@ -78,7 +78,8 @@ EXT_LANG = {
 LANG_PACKS = {
     "python": {"python"}, "typescript": {"node-js", "web-frontend"}, "javascript": {"node-js", "web-frontend"},
     "vue": {"web-frontend"}, "svelte": {"web-frontend"}, "go": {"go"}, "csharp": {"csharp-dotnet"},
-    "fsharp": {"csharp-dotnet"}, "sql": {"sql-migrations", "data-warehouse"}, "hcl": {"iac"},
+    "fsharp": {"csharp-dotnet"}, "ruby": {"ruby-rails"}, "rust": {"rust"}, "java": {"java-spring"},
+    "kotlin": {"java-spring"}, "php": {"php-laravel"}, "sql": {"sql-migrations", "data-warehouse"}, "hcl": {"iac"},
     "shell": None, "powershell": None,
 }
 FRAMEWORKS = {
@@ -389,7 +390,9 @@ def dependencies(texts: dict) -> set:
         elif base == "Cargo.toml":
             deps |= {m.lower() for m in re.findall(r"(?m)^\s*([\w\-]+)\s*=", block_after(text, "dependencies"))}
         elif base == "composer.json":
-            deps |= {d.lower() for d in (json_or_empty(text).get("require") or {})}
+            comp = json_or_empty(text)
+            for key in ("require", "require-dev"):
+                deps |= {d.lower() for d in (comp.get(key) or {})}
         elif base in ("pom.xml", "build.gradle", "build.gradle.kts"):
             deps |= {m.lower() for m in re.findall(r"(?:artifactId>|['\":])(spring-boot-starter-web|junit[\w\-]*)", text)}
     return deps
@@ -700,7 +703,8 @@ def data_facts(deps: set, rel_files: list, names: set) -> dict:
         databases = sorted(set(databases) | {"snowflake"})
     migrations = None
     checks = [("flyway", r"(^|/)V\d[\w.]*__[^/]+\.sql$"), ("alembic", r"(^|/)alembic\.ini$"), ("prisma", r"(^|/)prisma/schema\.prisma$"),
-              ("rails", r"^db/migrate/"), ("django", r"(^|/)migrations/\d{4}_[^/]+\.py$"), ("ef-core", r"(^|/)Migrations/[^/]+\.cs$"),
+              ("drizzle", r"(^|/)drizzle\.config\.[^/]+$"), ("rails", r"^db/migrate/"),
+              ("django", r"(^|/)migrations/\d{4}_[^/]+\.py$"), ("ef-core", r"(^|/)Migrations/[^/]+\.cs$"),
               ("liquibase", r"changelog[^/]*\.(xml|ya?ml)$"), ("dbt", r"(^|/)dbt_project\.yml$")]
     for tool, rx in checks:
         hit = next((f for f in rel_files if re.search(rx, f)), None)

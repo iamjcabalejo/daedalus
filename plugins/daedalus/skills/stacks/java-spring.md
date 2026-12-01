@@ -1,9 +1,10 @@
 ---
 name: java-spring
 detect:
-  files: ["**/*.java", "**/*.kt", "pom.xml", "build.gradle", "build.gradle.kts", "**/application*.yml", "**/application*.properties"]
-  weak: ["**/*.xml"]
-  signals: ["spring-boot", "spring-boot-starter-web", "springframework", "junit", "jakarta.persistence", "javax.persistence"]
+  # Strong: Spring config / starters — not bare **/*.java (plain JVM libs would false-positive).
+  files: ["**/application*.yml", "**/application*.properties", "**/application*.yaml"]
+  weak: ["**/*.java", "**/*.kt", "**/*.xml", "pom.xml", "build.gradle", "build.gradle.kts"]
+  signals: ["spring-boot", "spring-boot-starter-web", "springframework", "jakarta.persistence", "javax.persistence"]
 evidence: seed — unvalidated
 ---
 

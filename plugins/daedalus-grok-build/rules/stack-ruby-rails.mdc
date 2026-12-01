@@ -1,10 +1,10 @@
 ---
 description: Daedalus stack pack `ruby-rails` (Build / Test / Review / Commands). Auto-attached when matching files are in context.
-globs: Gemfile,Gemfile.lock,**/config/application.rb,**/config/routes.rb,**/config.ru
+globs: Gemfile,Gemfile.lock,**/config/application.rb,**/config/routes.rb,**/config.ru,**/*.rb,**/*.rake,**/Rakefile,**/*.erb,**/*.haml,**/*.slim
 alwaysApply: false
 ---
 
-**Weak globs** (tie-break only in detection): `**/*.rb`, `**/*.rake`, `**/Rakefile`, `**/*.erb`, `**/*.haml`, `**/*.slim`.
+**Weak globs** (Cursor attach + detection tie-break; never select a pack alone): `**/*.rb`, `**/*.rake`, `**/Rakefile`, `**/*.erb`, `**/*.haml`, `**/*.slim`.
 **Signals** (dependency / content hints): `rails`, `rspec`, `rspec-rails`, `sidekiq`, `puma`, `activerecord`, `actionpack`.
 
 # Ruby / Rails

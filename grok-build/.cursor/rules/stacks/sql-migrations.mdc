@@ -1,9 +1,10 @@
 ---
 description: Daedalus stack pack `sql-migrations` (Build / Test / Review / Commands). Auto-attached when matching files are in context.
-globs: **/migrations/**,**/migration/**,**/V*__*.sql,**/R__*.sql,**/alembic/**,**/db/migrate/**,**/Migrations/*.cs,**/liquibase/**,**/changelog*.xml,**/prisma/schema.prisma,**/prisma/migrations/**,**/drizzle.config.*
+globs: **/migrations/**,**/migration/**,**/V*__*.sql,**/R__*.sql,**/alembic/**,**/db/migrate/**,**/Migrations/*.cs,**/liquibase/**,**/changelog*.xml,**/prisma/schema.prisma,**/prisma/migrations/**,**/drizzle.config.*,**/*.sql
 alwaysApply: false
 ---
 
+**Weak globs** (Cursor attach + detection tie-break; never select a pack alone): `**/*.sql`.
 **Signals** (dependency / content hints): `drizzle-kit`, `prisma/schema`.
 
 # SQL schema migrations (Flyway, Alembic, Rails, EF, Liquibase, Prisma, Drizzle; Postgres first)

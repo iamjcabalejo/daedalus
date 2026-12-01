@@ -59,8 +59,11 @@ GROK_TUI_RULES = (
 )
 
 FM = re.compile(r"^---\n(.*?)\n---\n(.*)$", re.S)
-LIST_ITEM = re.compile(r'"([^"]+)"')
-DETECT_KEY = re.compile(r"^[ \t]+(files|weak|signals):\s*\[(.*?)\]\s*$", re.M)
+# Same contract as detect-stack.flow_list: allow a trailing # comment; parse the [...] as JSON.
+DETECT_KEY = re.compile(
+    r"^[ \t]+(files|weak|signals):\s*(\[.*?\])\s*(?:#.*)?$",
+    re.M,
+)
 REF = re.compile(
     r"(`?)(?<![\w/~}$])\.claude/(rules|skills|commands|agents|scripts)/([A-Za-z0-9_.-]+)?((?:/[A-Za-z0-9_.<>-]+)*)/?(`?)"
 )
@@ -107,7 +110,14 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str, str]:
 
 
 def list_items(blob: str) -> list[str]:
-    return LIST_ITEM.findall(blob or "")
+    """Parse a JSON array of strings (handles \\\" inside items). Empty / invalid → []."""
+    try:
+        value = json.loads(blob or "[]")
+    except ValueError:
+        return []
+    if not isinstance(value, list):
+        return []
+    return [v for v in value if isinstance(v, str)]
 
 
 def pack_detect(text: str) -> tuple[list[str], list[str], list[str]] | None:
@@ -125,7 +135,15 @@ def pack_detect(text: str) -> tuple[list[str], list[str], list[str]] | None:
 
 
 def globs_csv(patterns: list[str]) -> str:
-    return ",".join(patterns)
+    """Stable CSV for Cursor frontmatter; drop duplicates, keep first-seen order."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for pattern in patterns:
+        if pattern in seen:
+            continue
+        seen.add(pattern)
+        out.append(pattern)
+    return ",".join(out)
 
 
 def strip_pack_frontmatter(text: str) -> str:
@@ -243,7 +261,7 @@ def workflow_rule(name: str, text: str) -> str:
     if m:
         body = m.group(2).lstrip("\n")
     desc = {
-        "token-policy": "Refine the request into a tight brief, then hand off",
+        "token-policy": "Short precise replies; refine then hand off",
         "compounding-dev-cycle": "Plan → Code → Review/Test → Manual QA → Plan cycle and gates",
         "claude-code": "ASK / PLAN / AGENT mode map for Daedalus roles",
         "core-standards": "UTC, config from env, secrets, validation, parameterized queries, errors, logging",
@@ -260,10 +278,15 @@ def workflow_rule(name: str, text: str) -> str:
 
 
 def stack_rule(name: str, text: str, files: list[str], weak: list[str], signals: list[str]) -> str:
+    # Cursor/Agents Window attach uses globs; pack *selection* still ignores weak-alone
+    # (detect-stack / argus-prepare). Include weak so source edits load Build/Review guidance.
     body = strip_pack_frontmatter(text)
     notes = []
     if weak:
-        notes.append(f"**Weak globs** (tie-break only in detection): {', '.join(f'`{w}`' for w in weak)}.")
+        notes.append(
+            f"**Weak globs** (Cursor attach + detection tie-break; never select a pack alone): "
+            f"{', '.join(f'`{w}`' for w in weak)}."
+        )
     if signals:
         notes.append(f"**Signals** (dependency / content hints): {', '.join(f'`{s}`' for s in signals)}.")
     note_block = ("\n".join(notes) + "\n\n") if notes else ""
@@ -271,7 +294,7 @@ def stack_rule(name: str, text: str, files: list[str], weak: list[str], signals:
         f"---\n"
         f"description: Daedalus stack pack `{name}` (Build / Test / Review / Commands). "
         f"Auto-attached when matching files are in context.\n"
-        f"globs: {globs_csv(files)}\n"
+        f"globs: {globs_csv(files + weak)}\n"
         f"alwaysApply: false\n"
         f"---\n\n"
         f"{note_block}"

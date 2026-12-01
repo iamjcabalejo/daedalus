@@ -1,11 +1,11 @@
 ---
 description: Daedalus stack pack `java-spring` (Build / Test / Review / Commands). Auto-attached when matching files are in context.
-globs: **/*.java,**/*.kt,pom.xml,build.gradle,build.gradle.kts,**/application*.yml,**/application*.properties
+globs: **/application*.yml,**/application*.properties,**/application*.yaml,**/*.java,**/*.kt,**/*.xml,pom.xml,build.gradle,build.gradle.kts
 alwaysApply: false
 ---
 
-**Weak globs** (tie-break only in detection): `**/*.xml`.
-**Signals** (dependency / content hints): `spring-boot`, `spring-boot-starter-web`, `springframework`, `junit`, `jakarta.persistence`, `javax.persistence`.
+**Weak globs** (Cursor attach + detection tie-break; never select a pack alone): `**/*.java`, `**/*.kt`, `**/*.xml`, `pom.xml`, `build.gradle`, `build.gradle.kts`.
+**Signals** (dependency / content hints): `spring-boot`, `spring-boot-starter-web`, `springframework`, `jakarta.persistence`, `javax.persistence`.
 
 # Java / Spring (Spring Boot, Kotlin Spring, workers)
 

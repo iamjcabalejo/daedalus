@@ -14,7 +14,7 @@ This is the always-on contract in one place. Script installs also load it as rul
 
 ## Contract
 
-1. **Refine, then hand off.** Turn the request into a tight brief (objective, in and out of scope, constraints, forbidden) before running a command, loading a skill or spawning a role. Concise answers, no filler. Full rule: [rules/token-policy.md](rules/token-policy.md).
+1. **Refine, then hand off.** Turn the request into a tight brief (objective, in and out of scope, constraints, forbidden) before running a command, loading a skill or spawning a role. Shortest precise reply; no filler. Full rule: [rules/token-policy.md](rules/token-policy.md).
 2. **Cycle:** Plan → Code → Review/Test → Manual QA → Plan. Each phase ends with a written artifact (plan, handoffs, review, QA report). **Production ready** = `workflow.py complete` returns ok. Full rule: [rules/compounding-dev-cycle.md](rules/compounding-dev-cycle.md). Recovery: [docs/guides/recovery.md](../../../docs/guides/recovery.md) (run store under `.workflow/runs/`, `resume` / `status` / `cancel` / `repair`).
 3. **Modes** ([rules/claude-code.md](rules/claude-code.md)):
    - **ASK:** no edits; ask until scope and AC are clear.

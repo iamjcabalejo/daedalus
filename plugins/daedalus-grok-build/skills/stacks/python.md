@@ -28,16 +28,16 @@ evidence: code review findings on Python services
   - one business action per transaction, kept short;
   - timezone-aware UTC timestamps.
 - **Configuration:** read it once at startup (pydantic-settings or env vars), validated. No secrets or URLs in code.
-
-**When FastAPI is detected:**
-- put authz on every mutating or tenant-scoped route via `Depends()` (or a router-level dependency); missing Depends is an open route;
-- use lifespan (or startup/shutdown) hooks for client pools; don't create a new engine per request;
-- retain `BackgroundTasks` / `asyncio.create_task` results or await them; floating tasks are silent failures (FM-07 / FM-08).
 - **Lambda:**
   - a thin handler, with clients created at module scope;
   - AWS Lambda Powertools for logging, metrics and idempotency when the repo uses it;
   - no heavy system dependencies.
 - **Packaging:** follow the repo's lock style (poetry, uv, pip-tools); pin versions.
+
+**When FastAPI is detected:**
+- put authz on every mutating or tenant-scoped route via `Depends()` (or a router-level dependency); missing Depends is an open route;
+- use lifespan (or startup/shutdown) hooks for client pools; don't create a new engine per request;
+- retain `BackgroundTasks` / `asyncio.create_task` results or await them; floating tasks are silent failures (FM-07 / FM-08).
 
 **HTTP contract (when `fastapi`, `django` or `flask` is detected):**
 - **Status codes:**

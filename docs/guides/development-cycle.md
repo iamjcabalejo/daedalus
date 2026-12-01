@@ -19,7 +19,7 @@ Shipping a change is treated like a **mini project with checkpoints**, not a sin
 
 ## Refine, then hand off
 
-Before any command or role, the session **refines** the user ask into a tight brief (objective, scope, constraints) — see `token-policy`. Vague restatements waste context; downstream roles should start from a prompt-shaped brief.
+Before any command or role, the session **refines** the user ask into a tight brief (objective, scope, constraints) — see `token-policy`. Vague restatements waste context; replies stay short and precise; downstream roles should start from a prompt-shaped brief.
 
 ## Phases
 

@@ -1,10 +1,10 @@
 ---
 description: Daedalus stack pack `php-laravel` (Build / Test / Review / Commands). Auto-attached when matching files are in context.
-globs: **/*.php,composer.json,composer.lock,**/artisan,**/bootstrap/app.php
+globs: **/*.php,composer.json,composer.lock,**/artisan,**/bootstrap/app.php,**/*.blade.php
 alwaysApply: false
 ---
 
-**Weak globs** (tie-break only in detection): `**/*.blade.php`.
+**Weak globs** (Cursor attach + detection tie-break; never select a pack alone): `**/*.blade.php`.
 **Signals** (dependency / content hints): `laravel/framework`, `illuminate/`, `phpunit`, `pestphp`, `symfony/`.
 
 # PHP / Laravel

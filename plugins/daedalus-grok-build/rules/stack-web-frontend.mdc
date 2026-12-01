@@ -1,10 +1,11 @@
 ---
 description: Daedalus stack pack `web-frontend` (Build / Test / Review / Commands). Auto-attached when matching files are in context.
-globs: **/*.tsx,**/*.jsx,**/*.vue,**/*.svelte,**/*.component.ts,**/vite.config.*,**/next.config.*,**/angular.json
+globs: **/*.tsx,**/*.jsx,**/*.vue,**/*.svelte,**/*.component.ts,**/vite.config.*,**/next.config.*,**/angular.json,**/*.ts,**/*.js,**/*.mjs,**/package.json,**/*.css,**/*.scss,**/*.html
 alwaysApply: false
 ---
 
-**Signals** (dependency / content hints): `react`, `vue`, `svelte`, `@angular`, `antd`, `@tanstack/react-query`, `jotai`, `redux`, `\`, `, `, `, `, `, `, `, `.
+**Weak globs** (Cursor attach + detection tie-break; never select a pack alone): `**/*.ts`, `**/*.js`, `**/*.mjs`, `**/package.json`, `**/*.css`, `**/*.scss`, `**/*.html`.
+**Signals** (dependency / content hints): `react`, `vue`, `svelte`, `@angular`, `antd`, `@tanstack/react-query`, `jotai`, `redux`, `"next"`, `next/navigation`, `next/app`, `@apollo/client`, `urql`.
 
 # Web frontend (React, Vue, Svelte, Angular)
 

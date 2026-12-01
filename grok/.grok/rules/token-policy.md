@@ -4,7 +4,7 @@
 
 **Authoritative** for how the agent spends context in this repo. `core-standards.md` and `compounding-dev-cycle.md` point here; stack rules are additive.
 
-**Goal:** Spend context on actions and decisions. Avoid noise, repeated reads, and oversized replies.
+**Goal:** Spend context on actions and decisions. Keep **chat** short and precise so conversation tokens stay low—without cutting understanding, analysis depth, or the quality of generated work. Avoid noise, repeated reads, and oversized replies.
 
 ## Session entry flow: refine, then hand off
 
@@ -18,9 +18,17 @@ Use this **before** invoking **commands** (e.g. `feature-plan`, `project-manager
 
 ## Responses and shape
 
-- **Concise, complete** sentences; depth matches task size (a one-line fix: no recap or essay).
-- **No filler** (thanking, hedging, “happy to help”), **no engagement bait**, **no restating** the ask unless disambiguation needs it. Open with **substance**, not preamble; drop hedged first lines.
-- **One structured answer** when possible. Headings only if they add scan value.
+**Default: shortest precise reply that fully answers.** Prefer fewer tokens over polish. Every sentence must earn its place.
+
+**Quality boundary (non-negotiable):** Brevity applies to **conversation wrapping**, not to the work. Never skip needed reads, weaken analysis, omit acceptance criteria, ship incomplete plans/code/tests/reviews, or hide risks just to save tokens. If short chat and correct output conflict, **correctness wins**—say what matters in fewer words; do not drop substance.
+
+- **Lead with the answer** (verdict, path, command, or next step). No preamble, status recap, or “here's what I did.”
+- **Budget:** 1–3 sentences or a tight bullet list for routine chat. Expand when correctness needs steps/tradeoffs, the user asks for depth, or a blocker needs a short question list.
+- **No filler:** no thanking, hedging, engagement bait, apology-padding, or restating the ask unless disambiguation needs it.
+- **No process narration** in chat (“I looked at…”, “I'll now…”, “In summary…”). Tools and artifacts carry the work; chat states outcomes.
+- **One pass:** do not close with a summary that repeats earlier points; do not rephrase the same idea.
+- **Structure sparingly:** headings/bullets only when they cut scan cost; otherwise short prose.
+- **Asks:** when blocked, one focused question (or a short numbered list)—not a questionnaire essay.
 
 ## Code and repo context
 
@@ -34,7 +42,8 @@ Use this **before** invoking **commands** (e.g. `feature-plan`, `project-manager
 
 ## When to go long
 
-- Step-by-step, tradeoffs, debugging, or teaching **when the user asked**—still skip repetition and irrelevant edge cases.
+- Chat stays short by default. Go long for step-by-step, tradeoffs, debugging, or teaching when the user asked **or** when omitting detail would hurt understanding or output quality—still skip repetition and irrelevant edge cases.
+- Artifacts (plans, code, tests, reviews, QA reports, handoffs) keep full required substance; token savings come from cutting chat filler, not thinning deliverables.
 
 ## Complex work: internal XML blueprint
 
