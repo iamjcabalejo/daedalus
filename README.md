@@ -416,6 +416,8 @@ Details and cleanup steps: [docs/guides/migrating-from-the-original-install.md](
 
 ## Contributing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide (layout, rebuild steps, PRs). Short version:
+
 <details>
 <summary><b>Repository layout</b></summary>
 
@@ -444,7 +446,7 @@ docs/                     Plans, validation results, reviews, guides, README ass
 - Keep `CLAUDE.md`'s command and role tables in step with `.claude/commands/` and `.claude/agents/`.
 - The counts on the README cards (`docs/assets/proof-*.svg`) come from `docs/validation/` and `.claude/skills/stacks/`; update them when those change.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together and why.
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together and why. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately via [SECURITY.md](SECURITY.md).
 
 ## License
 
