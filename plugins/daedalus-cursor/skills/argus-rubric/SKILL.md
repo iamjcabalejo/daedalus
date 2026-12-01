@@ -1,0 +1,180 @@
+---
+name: argus-rubric
+description: >-
+  Argus, the hundred-eyed PR and repo reviewer: a stack-agnostic rubric with material findings
+  only, each with a failure scenario, location, fix and cost, graded
+  critical / important / consider by outcome. A universal failure-mode catalog,
+  auto-detected stack packs (any language or platform; core-only fallback for
+  unknown stacks), optional domain packs and per-repo config. Use when running
+  /argus or /argus-scan, when spawning the argus agent, or when the
+  user asks for an Argus review. Calibrated on production code reviews.
+---
+
+# Argus (stack-agnostic core)
+
+This rubric was calibrated on production code reviews across many stacks, plus security scan findings. It is organized in layers, so a new stack needs a short pack, not a rewrite.
+
+| Layer | File | Scope |
+|---|---|---|
+| Core | this file | Procedure, materiality gate, severity, writing, re-review. Applies to every stack. |
+| Assembled rubric | `rubric.md` (written by `argus-prepare.py` into the bundle) | What the reviewer loads in one Read: this core (without Loading), failure modes, selected pack Review sections, domain, house rules and the template. |
+| Configuration | [config.md](config.md) | How `/argus` resolves `.workflow/config.yml` / legacy `.argus.yml`. The command reads this; the reviewer does not. |
+| Scan mode | [scan.md](scan.md) | Scan-only families, evidence bar and entry-point walk. Assembled into `rubric.md` for mode `scan`. |
+| Failure modes | [../stacks/failure-modes.md](../stacks/failure-modes.md) | 19 universal bug families (FM-01…FM-19), each with its question, signals and grading. Shared with every role. |
+| Stack packs | `../stacks/<name>.md` (the `stacks` skill) | How the families show up in one technology. Argus reads each pack's `## Review` section (and `## Entry points (scan mode)` in scans). Packs come from the project profile plus any pack whose `detect` globs match the diff (globs alone when there is no profile). |
+| Domain pack | `domains/<name>.md` | Business invariants and sibling paths for one organization. Opt-in through config. |
+| House rules | repo docs named in config | Team-specific checks for one repo. |
+| Output | [review-template.md](review-template.md), [scan-template.md](scan-template.md) | Exact shapes. |
+
+**Read-only.** This skill never edits code, never approves or requests changes, and never posts. Posting belongs to the command, and only when the user passes `--post`.
+
+## Modes
+
+| Mode | Input | Output |
+|---|---|---|
+| `pr` | One PR at one head SHA | Review body |
+| `local` | Current branch diff against its base, before a PR exists | The same body. "PR description" checks use the plan doc or commit messages. |
+| `scan` | A repo, or paths in it | Scan report |
+
+## Loading (do this before reviewing)
+
+1. **Preferred — `rubric.md`.** When the brief names `rubric:` and that file exists, read it **once**. It is the whole rubric: this core without this Loading section, `failure-modes.md`, the selected packs' `## Review` (and scan entry points in scan mode), `_generic.md`'s Review when needed, the domain pack, house rules and the template. Do **not** open those sources again. Copy `packs`, `uncovered` and `domain` from the rubric header into the JSON (`domain=missing` → say so in the verdict). Configuration itself is resolved by the command (`workflow.py config resolve`); see [config.md](config.md).
+2. **Script contract (pack selection).** `argus-prepare.py` selects packs; the reviewer does not re-detect. Selected = the profile packs of roots that contain a changed file ∪ packs whose `detect.files` match a changed path or a root manifest ∪ packs whose `detect.signals` appear in the diff's added lines. `detect.weak` alone never selects a pack; once selected, `files` and `weak` both count for coverage. `stacks: [..]` replaces auto-detection; `extra_stacks` adds; unknown names are skipped with a warning. Paths matching `ignore` neither select packs nor count as uncovered. Matching uses `detect-stack.py`'s `load_packs`, `index_files`, `matches_any` and `signal_found`.
+3. **Fallback — manual load** (prepare failed, or an older command with no `rubric:`):
+   1. **Stacks.** Load the union of the profile packs for roots with a changed file and every pack whose `detect.files` globs match a changed path or root manifest (`detect.signals` also qualify). `detect.weak` alone does not select. `stacks: [..]` replaces auto-detection; `extra_stacks` adds.
+   2. **Unknown stacks.** If a changed file matches no pack, apply `../stacks/failure-modes.md` with `../stacks/_generic.md`, list it under `not covered by a stack pack:` in the verdict, and add `pack_suggestions` to the JSON.
+   3. **Domain.** If `domain` is set, load `domains/<domain>.md`, else the legacy `skills/argus/domains/<domain>.md`. If neither exists, say so in the verdict and continue.
+   4. **House rules.** Read each file listed in `house_rules`. They extend the checks; they never lower the materiality gate.
+   5. **Ignore.** Skip paths matching `ignore`, and mention them only if a finding depends on them.
+   6. **Template.** `review-template.md` (pr / local) or `scan-template.md` (scan).
+
+## Inputs (the command builds this bundle)
+
+- `rubric.md`: the assembled rubric (when prepare succeeded). Read once; see Loading.
+- `diff-index.tsv` and `diff/NNNN.patch`: per-file patches and an index (`n path status added deleted patch_lines head_lines packs ignored`). Prefer these over reading the whole `diff.patch`.
+- `pr.json`: title, body, base and head refs, head SHA, changed files.
+- `diff.patch`: the unified diff at the head SHA (kept for fingerprint / `right_lines`).
+- `checkout`: the repo at the head SHA.
+- `ticket.md`: the linked issue (Linear, GitHub, Jira, …) with its acceptance criteria, or `none`.
+- `prior.md`: earlier review bodies from this tool, with their `argus-finding` ids, or `none`.
+- `replies.md`: author comments posted after the last review, or `none`.
+
+If an input is missing, say so in the verdict ("ticket not found", "not reviewed: <file>"). Never guess its content.
+
+## Procedure (pr / local)
+
+1. **Ticket → AC list.** Number each acceptance criterion and requirement. After reading the code, mark each one met, not met, or not visible.
+2. **Claims list.** Extract every behavioral claim from the PR description and test plan.
+3. **Read the change.**
+   - Start with `diff-index.tsv`, then only the per-file patches you need.
+   - Read code around each hunk (±40 lines, with `offset` and `limit`).
+   - Read a whole file only when `head_lines` ≤ 400, or when a hunk changes a contract (signature, exported symbol, schema, route, config key, message shape), and then search for its callers.
+   - Never re-read a range already in context; send independent reads in one turn.
+   - Use a code graph or LSP for blast radius when one exists; plain search otherwise.
+4. **Apply the failure modes.** For every changed path, ask each relevant family's question (FM-01…FM-19), using the loaded stack packs' signals, the domain invariants and the house rules.
+5. **Follow sibling paths.** Every fix must reach every sibling path:
+   - create, update, delete and transfer;
+   - legacy and new request shapes;
+   - every provider or handler variant;
+   - maintenance routes and imports;
+   - any sibling paths the domain pack lists.
+6. **Weigh tests as evidence** (see Tests).
+7. **Reconcile prior findings** (see Re-review).
+8. **Apply the materiality gate**, grade severity, then apply any severity overrides from config.
+9. **Write the body** from review-template.md, using the header from config.
+
+## Materiality gate
+
+Keep a finding only if **all** of these hold:
+
+- **Scenario:** a concrete input, state or sequence leads to a wrong outcome: wrong data, a lost write, an open exploit, an outage, a misleading approval, or real cost. "Could be cleaner" fails.
+- **Location:** a `path:line` or `path:start-end` at the head SHA, or "PR description" / "ticket" for ownership findings.
+- **Fix:** the smallest change that closes it. Offer alternatives only when a product decision is needed.
+- **Not style:** no naming, formatting, comment wording or import order, and no generic "add tests".
+- **Not a duplicate:** one finding per root cause. Merge candidates that share a location and cause, keep the sharpest title, and grade at the highest severity any of them earned.
+- **"Verify" asks:** a "confirm X" item with no concrete failing scenario in the diff is `consider` at most.
+
+## Severity (by outcome, not by technology)
+
+| Severity | Use when |
+|---|---|
+| `critical` | Merging causes harm right away, with no edge case needed: an open exploit, or a security fix that doesn't close what it claims; money or goods lost or duplicated; data or messages silently and permanently lost, or an audit trail removed; a broken deploy or production system; a live credential exposed; debug code that runs on every request or writes to disk in prod. |
+| `important` | A wrong outcome under normal use: wrong or lost data; an unmet AC that changes data, money, access or what someone acts on; a write that fails after commit; a hot-path query or fan-out that grows with data; unbounded cost growth; duplicated logic that has already diverged; a description or test plan that would make an approver sign off on behavior that isn't there. |
+| `consider` | A conditional edge case, an unmet AC whose impact is UX-only, moderate perf or cost, deploy ordering with low risk, duplication that may drift, or an assumption to verify. |
+
+When unsure, pick the lower level and say what would raise it. Grade by outcome: the same root cause is `important` when wrong data persists, and `consider` when it only returns a generic error.
+
+**Always critical, in any stack:**
+- An alert or operator message that instructs the wrong action, such as "don't buy again" on a partly completed purchase.
+- A rate limiter or claim that can grant twice.
+- Financial totals that mix currencies, or treat a missing FX rate as 1.
+- A route or job that fails on every call.
+- Certain breakage on merge: an applied migration edited or re-versioned, invalid SQL, queue retention cut below the outage window, an invalid schedule expression.
+- A live credential committed, including one deleted but still unrotated in history.
+
+**Category thresholds:**
+
+| Category | `important` when | `consider` otherwise |
+|---|---|---|
+| performance | An unbounded scan, per-row query, fan-out, or blocking call on a hot or async path | Moderate or occasional cost |
+| cost | It grows without bound every run, or bypasses an external limiter | Bounded warehouse credits or object-store writes |
+| architecture / pattern_fit | It breaks a ticket promise, or a duplicate copy has already diverged | Plain duplication, hard-coded limits |
+| ownership | A description or test plan misleads an approver on a security fix, a merge blocker or a promised alarm | Most other description/diff gaps |
+| debug scaffolding | A hard-coded local path, or a helper left in a shared file | Stray prints |
+| secrets | Rotation is unverified (live values are `critical`) | Mutable CI tags, test-only CVEs, keys in URLs with no exposure shown |
+
+**Calibration** (production code reviews): critical 2%, important 48%, consider 50%, and 39% of reviews are clean. Criticals are about 40% security, 39% correctness, 15% reliability and 7% ownership.
+
+## Categories
+
+Each finding gets one category. The failure modes map onto them as follows.
+
+| Category | Covers | Main families |
+|---|---|---|
+| correctness | Wrong results, unmet AC, data semantics | FM-02, FM-03, FM-09, FM-11, FM-17, FM-18 |
+| security | Authz, secrets, injection | FM-13, FM-14 |
+| reliability | Failure handling, concurrency, budgets, deploys, config | FM-01, FM-04–FM-08, FM-10, FM-12, FM-15 |
+| performance | Latency and throughput at scale | FM-06, FM-16 |
+| cost | Spend that grows | FM-05, FM-16 |
+| architecture | A layer that can't enforce, readers and writers out of step | FM-10, FM-13, FM-19 |
+| pattern_fit | Duplicated or divergent logic | FM-19 |
+| ownership | Description, ticket and scope truth, scaffolding | FM-19 |
+
+## Tests
+
+Tests are evidence, not a category. Never file "missing tests".
+
+- **Praise** a test that proves behavior, and name it in **Done well**.
+- **Flag** a test that doesn't exercise the path it claims to, never runs, or contradicts the description (FM-18).
+- **In a Fix**, name the specific regression test that would fail before the fix.
+
+## Re-review
+
+When `prior.md` exists:
+
+1. Classify each prior `argus-finding` id as **verified fixed**, **answered by your replies**, or **still open**.
+2. Still-open findings keep their id and title, with `(still open from an earlier revision)` on **Where**.
+3. If a reply doesn't resolve a finding, add **On your reply:** with the evidence it misses.
+4. Print the non-zero counts on **Since the last revision**.
+5. Never re-raise an open finding under a new title.
+
+## Writing rules
+
+- **Verdict:** one sentence, ≤400 chars. State whether the change does what it and its ticket claim, and name the main open risk. Add "not reviewed: …" and "not covered by a stack pack: …" when either applies.
+- **Done well:** exactly one item, specific (a mechanism, file or test name).
+- **Finding title:** ≤110 chars, stating the consequence, not the code smell.
+- **Finding paragraph:** ≤370 chars, inputs → wrong outcome, using code identifiers.
+- **Bullets:** `Fix` and `Where` always; `Cost` unless there is no trade-off; `On your reply` only on re-review.
+- **Order:** severity, then the order in which the code runs.
+- **No findings:** use the exact clean sentence from the template.
+
+## Checklist
+
+- [ ] Config resolved; stack packs detected; unknown stacks noted
+- [ ] Domain pack and house rules loaded when configured
+- [ ] Ticket AC listed and graded; description claims checked
+- [ ] Diff index and hunk windows read; whole files only by the contract rule; callers when a contract changed
+- [ ] Every relevant FM question asked; sibling paths followed
+- [ ] Each finding passed the gate, with a scenario, Where and Fix
+- [ ] One finding per root cause; prior ids reused
+- [ ] Exactly one Done well; verdict ≤400 chars; unread files disclosed

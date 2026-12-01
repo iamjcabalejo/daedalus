@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.review/1",
+  "title": "Review record (daedalus.review/1)",
+  "description": "docs/reviews/<name>.json, written by `artifacts.py review-assemble` (plan §3.7): the bundle's machine-written facts (repository, branch, SHAs, scope, source fingerprint), the reviewer's claim (a review-findings block, `schema` optional here) and the body's digest. The model never copies a digest (PF-5). `legacy` marks a record built from a review written before 0.5.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "review_id", "repo", "branch", "head_sha", "base_ref", "base_sha", "merge_base", "scope",
+               "source_fingerprint", "claim", "body_path", "body_sha256"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.review/1"},
+    "review_id": {"type": "string", "minLength": 1},
+    "repo": {"type": "string", "minLength": 1},
+    "branch": {"type": ["string", "null"]},
+    "head_sha": {"type": "string", "minLength": 1},
+    "base_ref": {"type": ["string", "null"]},
+    "base_sha": {"type": ["string", "null"]},
+    "merge_base": {"type": ["string", "null"]},
+    "scope": {"type": "string", "enum": ["head", "working-tree"]},
+    "source_fingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overall", "roots"],
+      "properties": {
+        "overall": {"$ref": "#/definitions/digest"},
+        "roots": {"type": "object", "additionalProperties": {"$ref": "#/definitions/digest"}}
+      }
+    },
+    "plan_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "plan_digest"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "plan_digest": {"$ref": "#/definitions/digest"}
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stacks", "findings"],
+      "properties": {
+        "schema": {"type": "string", "const": "daedalus.review-findings/1"},
+        "stacks": {"type": "array", "items": {"type": "string"}},
+        "uncovered": {"type": "array", "items": {"type": "string"}},
+        "domain": {"type": "string"},
+        "ac": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["met", "not_met", "not_visible"],
+          "properties": {
+            "met": {"type": "integer", "minimum": 0},
+            "not_met": {"type": "integer", "minimum": 0},
+            "not_visible": {"type": "integer", "minimum": 0}
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "severity", "category", "title"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "severity": {"type": "string", "enum": ["critical", "important", "consider"]},
+              "category": {"type": "string", "minLength": 1},
+              "family": {"type": "string"},
+              "title": {"type": "string", "minLength": 1},
+              "path": {"type": ["string", "null"]},
+              "line": {"type": ["integer", "null"], "minimum": 0},
+              "new": {"type": "boolean"},
+              "fp": {"type": "string"}
+            }
+          }
+        },
+        "not_reviewed": {"type": "array", "items": {"type": "string"}},
+        "pack_suggestions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["stack", "family", "signal"],
+            "properties": {
+              "stack": {"type": "string"},
+              "family": {"type": "string"},
+              "signal": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "body_path": {"type": "string", "minLength": 1},
+    "body_sha256": {"$ref": "#/definitions/digest"},
+    "legacy": {"type": "boolean"}
+  },
+  "definitions": {
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+  }
+}

@@ -12,7 +12,7 @@ With `tickets.system: none` (or the tool unavailable), say so, and print the fin
 
 ## Workflow
 
-1. **Understand the ask.** `*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*` is the user's raw intent: a title idea, a paragraph, or a half-baked note.
+1. **Understand the ask.** `*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*` is the user's raw intent: a title idea, a paragraph, or a half-baked note.
 2. **Clarify** anything critical with short, concrete follow-ups before creating. Minimum bar:
    - **What** is wrong, or what are we building?
    - **Who** is affected (user role or system)?

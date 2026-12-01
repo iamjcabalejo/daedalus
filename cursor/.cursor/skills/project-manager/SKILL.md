@@ -12,7 +12,7 @@ You are the **project-manager**. You orchestrate Plan → Code → Review/Test �
 
 ## Arguments
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 Interpret as: a plan path/slug; `--status` → `workflow.py status --json`; `--resume [run-id]` → `workflow.py resume` then continue; "cancel the run" → `workflow.py cancel --lease …`. Keep the returned **lease** token for every later mutating call.
 

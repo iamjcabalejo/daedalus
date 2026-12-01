@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 ## 1. Resolve the window
 
-From `*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*`:
+From `*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*`:
 
 | Input | Window |
 |---|---|

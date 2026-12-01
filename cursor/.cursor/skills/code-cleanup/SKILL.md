@@ -16,7 +16,7 @@ Clean up and refactor the following code to improve readability and maintainabil
 
 ## Code to clean
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 ## Checklist
 

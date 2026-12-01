@@ -1,37 +1,60 @@
 #!/usr/bin/env bash
-# Render the thin Cursor layer from .claude/ plus cursor-overrides/ (plug-and-play Phase C / AC-15).
+# Render Cursor distributions from .claude/ plus cursor-overrides/ (plug-and-play Phase C / AC-15 + Cursor Plugins).
 #
-#   scripts/build-cursor.sh           regenerate cursor/.cursor/
-#   scripts/build-cursor.sh --check   exit 1 if the committed tree differs from a fresh build (CI)
-#   scripts/build-cursor.sh --out DIR build into DIR/.cursor (or DIR if it ends with .cursor)
+#   scripts/build-cursor.sh           regenerate cursor/.cursor/, plugins/daedalus-cursor*, .cursor-plugin/
+#   scripts/build-cursor.sh --check   exit 1 if committed trees differ from a fresh build (CI)
+#   scripts/build-cursor.sh --out DIR build only the thin layer into DIR/.cursor (or DIR if it ends with .cursor)
 #
-# Output (generated, committed; never edit by hand):
-#   cursor/.cursor/rules/workflow/*.mdc   always-on rules from .claude/rules + workflow-contract override
-#   cursor/.cursor/rules/stacks/*.mdc     stack packs auto-attached by detect.files globs
-#   cursor/.cursor/skills/<cmd>/SKILL.md  slash commands as Cursor skills (disable-model-invocation)
-#   cursor/.cursor/agents/*.md            all roles (Cursor Agents UI reads .cursor/agents/; argus/qa-tester
-#                                         use cursor-overrides with readonly: true — Cursor ignores tools:)
-#   cursor/.cursor/mcp.json               Playwright
-#   cursor/.cursor/hooks.json             sessionStart fallback pointing at .claude/hooks/session-init.sh
+# Outputs (generated, committed; never edit by hand):
+#   cursor/.cursor/                   thin layer for ./install.sh --cursor (project/user copy)
+#   plugins/daedalus-cursor/          Cursor Plugin (marketplace / ~/.cursor/plugins/local)
+#   plugins/daedalus-cursor-qa/       Playwright QA companion Cursor Plugin
+#   .cursor-plugin/marketplace.json   makes this repo a Cursor marketplace for both
 #
-# Cursor may also import .claude/skills and settings hooks; agents are emitted here so the Agents panel
-# lists every role. Skills under .claude/ are not duplicated (only commands become .cursor/skills).
+# Thin layer:
+#   rules/workflow/*.mdc, rules/stacks/*.mdc, skills/<cmd>/SKILL.md, agents/*.md, mcp.json, hooks.json
+# Marketplace plugins are self-contained (rules, agents, commands, skills, hooks, scripts) with
+# ${CURSOR_PLUGIN_ROOT} paths — they do not depend on a project .claude/ tree.
 set -euo pipefail
 HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export HUB
 exec python3 - "$@" <<'PY'
 from __future__ import annotations  # Python 3.8+
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, stat, subprocess, sys, tempfile
 from pathlib import Path
 
 hub = Path(os.environ["HUB"])
 OVERRIDES = hub / "cursor-overrides"
 SRC = hub / ".claude"
 MAX_RULE_LINES = 500
+VERSION = "0.5.0"
+REPO_URL = "https://github.com/iamjcabalejo/daedalus"
+OWNER = "iamjcabalejo"
+MAIN_CURSOR = "daedalus-cursor"
+QA_CURSOR = "daedalus-cursor-qa"
+MAIN_NAME = "daedalus"  # marketplace / install name
+QA_NAME = "daedalus-qa"
+QA_COMMANDS = frozenset({"manual-test"})
+QA_AGENTS = frozenset({"qa-tester"})
+QA_SKILLS = frozenset({"manual-qa"})
+HOOK_SCRIPTS = ("session-init.sh", "audit.sh")
+QA_SCRIPTS = ("workflow.py", "detect-stack.py", "artifacts.py", "lib/")
+SCHEMA_SRC = ".claude/skills/workflow-artifacts/schemas/"
+QA_SCHEMA_DEST = "scripts/schemas"
+PLAYWRIGHT = {"command": "npx", "args": ["-y", "@playwright/mcp@latest"]}
+LOGO_SRC = hub / "docs" / "assets" / "daedalus-banner.svg"
 
 FM = re.compile(r"^---\n(.*?)\n---\n(.*)$", re.S)
 LIST_ITEM = re.compile(r'"([^"]+)"')
 DETECT_KEY = re.compile(r"^[ \t]+(files|weak|signals):\s*\[(.*?)\]\s*$", re.M)
+REF = re.compile(
+    r"(`?)(?<![\w/~}$])\.claude/(rules|skills|commands|agents|scripts)/([A-Za-z0-9_.-]+)?((?:/[A-Za-z0-9_.<>-]+)*)/?(`?)"
+)
+CLAUDE_FM = re.compile(
+    r"^(?:tools|disallowedTools|mcpServers):.*(?:\n(?:[ \t]+.*|\n(?=[ \t])))*",
+    re.M,
+)
+READONLY_AGENTS = frozenset({"argus", "qa-tester"})
 
 
 def tracked_claude() -> list[str]:
@@ -42,7 +65,7 @@ def tracked_claude() -> list[str]:
     return [f for f in out.splitlines() if f and (hub / f).is_file()]
 
 
-def put(dest: Path, data: str | bytes) -> None:
+def put(dest: Path, data: str | bytes, executable: bool = False) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, str):
         if not data.endswith("\n"):
@@ -50,6 +73,7 @@ def put(dest: Path, data: str | bytes) -> None:
         dest.write_text(data, encoding="utf-8")
     else:
         dest.write_bytes(data)
+    os.chmod(dest, 0o755 if executable else 0o644)
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str], str, str]:
@@ -87,7 +111,6 @@ def pack_detect(text: str) -> tuple[list[str], list[str], list[str]] | None:
 
 
 def globs_csv(patterns: list[str]) -> str:
-    # Cursor rules docs: multiple globs as a comma-separated string.
     return ",".join(patterns)
 
 
@@ -100,9 +123,8 @@ def rewrite_command_body(body: str) -> str:
     text = body
     text = text.replace(
         "$ARGUMENTS",
-        "*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*",
+        "*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*",
     )
-    # Agent-tool spawn phrasing → Cursor subagent delegation.
     text = re.sub(
         r"[Ss]pawn\s+`([^`]+)`\s+\(Agent tool\)",
         r"Delegate to the `\1` subagent",
@@ -120,25 +142,15 @@ def rewrite_command_body(body: str) -> str:
     )
     text = text.replace("with the Agent tool", "by delegating to the named subagent")
     text = text.replace("Agent tool", "subagent")
-    # Soften Claude-only mode file pointers when the Cursor mirror exists.
     if "Claude Code subagent" in text:
         text = text.replace("Claude Code subagent", "Cursor command skill / subagent orchestration")
     return text
-
-
-READONLY_AGENTS = frozenset({"argus", "qa-tester"})
-# Claude-only frontmatter Cursor does not use (and nested mcpServers blocks).
-CLAUDE_FM = re.compile(
-    r"^(?:tools|disallowedTools|mcpServers):.*(?:\n(?:[ \t]+.*|\n(?=[ \t])))*",
-    re.M,
-)
 
 
 def cursor_agent(name: str, text: str) -> str:
     """Map a Claude agent to Cursor frontmatter: keep name/description; drop tools; readonly for review/QA."""
     fields, raw, body = parse_frontmatter(text)
     description = fields.get("description") or f"Daedalus {name} role"
-    # Drop Claude tool lists / mcpServers from the raw frontmatter; keep other scalars if any.
     cleaned = CLAUDE_FM.sub("", raw + "\n")
     kept: list[str] = []
     for line in cleaned.splitlines():
@@ -146,7 +158,7 @@ def cursor_agent(name: str, text: str) -> str:
             continue
         if re.match(r"^(name|description|model|readonly|is_background):", line):
             if line.startswith("name:") or line.startswith("description:"):
-                continue  # rewritten below
+                continue
             kept.append(line)
     body = body.replace("Claude Code subagent", "Cursor subagent")
     lines = ["---", f"name: {name}", f"description: {description}"]
@@ -158,6 +170,7 @@ def cursor_agent(name: str, text: str) -> str:
 
 
 def command_skill(name: str, text: str) -> str:
+    """Thin-layer form: Claude commands become Cursor skills (slash invoke, disable-model-invocation)."""
     fields, _raw, body = parse_frontmatter(text)
     description = fields.get("description") or f"Daedalus /{name} workflow command"
     body = rewrite_command_body(body)
@@ -173,6 +186,23 @@ def command_skill(name: str, text: str) -> str:
         f"(`implementer`, `test-runner`, `argus`, `qa-tester`, …).\n\n"
     )
     return header + body.lstrip("\n")
+
+
+def plugin_command(name: str, text: str) -> str:
+    """Marketplace Cursor Plugin command file (commands/<name>.md)."""
+    fields, _raw, body = parse_frontmatter(text)
+    description = fields.get("description") or f"Daedalus /{name} workflow command"
+    body = rewrite_plugin_paths(rewrite_command_body(body))
+    return (
+        f"---\n"
+        f"name: {name}\n"
+        f"description: {description}\n"
+        f"---\n\n"
+        f"**Cursor plugin command.** Invoke as `/{name}`. "
+        f"Arguments are the text typed after the command. "
+        f"Scripts live under `${{CURSOR_PLUGIN_ROOT}}/scripts/`; delegate to subagents by name.\n\n"
+        f"{body.lstrip(chr(10))}"
+    )
 
 
 def workflow_rule(name: str, text: str) -> str:
@@ -221,13 +251,169 @@ def stack_rule(name: str, text: str, files: list[str], weak: list[str], signals:
     return out
 
 
-def build(out_cursor: Path) -> None:
-    """Write a complete `.cursor` tree into out_cursor."""
+def ships_in_qa(script: str) -> bool:
+    return any(
+        script == entry or (entry.endswith("/") and (script + "/").startswith(entry))
+        for entry in QA_SCRIPTS
+    )
+
+
+def owner_of(kind: str, name: str) -> str:
+    stem = name[:-3] if name.endswith(".md") else name
+    if (
+        (kind == "commands" and stem in QA_COMMANDS)
+        or (kind == "agents" and stem in QA_AGENTS)
+        or (kind == "skills" and stem in QA_SKILLS)
+    ):
+        return QA_CURSOR
+    return MAIN_CURSOR
+
+
+def rewrite_plugin_paths(text: str) -> str:
+    """Point project-relative .claude/ paths at this Cursor plugin's files."""
+
+    def target_for(kind: str, name: str, rest: str) -> tuple[str, bool]:
+        if kind == "rules":
+            if not name:
+                return "${CURSOR_PLUGIN_ROOT}/rules/", True
+            # Workflow rules are flattened as <name>.mdc; stacks as stack-<name>.mdc
+            return f"${{CURSOR_PLUGIN_ROOT}}/rules/{name}{rest}", True
+        if not name:
+            return f"${{CURSOR_PLUGIN_ROOT}}/{kind}/", True
+        owner = owner_of(kind, name)
+        if owner == MAIN_CURSOR or (kind == "scripts" and ships_in_qa(name + rest)):
+            return f"${{CURSOR_PLUGIN_ROOT}}/{kind}/{name}{rest}", True
+        stem = name[:-3] if name.endswith(".md") else name
+        if kind == "commands":
+            return f"the /{stem} command (plugin {QA_NAME})", False
+        if kind == "agents":
+            return f"the {stem} role (plugin {QA_NAME})", False
+        if kind == "skills":
+            return f"the {name} skill (plugin {QA_NAME})", False
+        return f"the {QA_NAME} plugin's scripts/{name}{rest}", False
+
+    def sub(m: re.Match) -> str:
+        tick_open, kind, name, rest, tick_close = (
+            m.group(1), m.group(2), m.group(3) or "", m.group(4) or "", m.group(5)
+        )
+        replacement, is_path = target_for(kind, name, rest)
+        if tick_open and tick_close:
+            return f"`{replacement}`" if is_path else replacement
+        return (tick_open or "") + replacement + (tick_close or "")
+
+    text = REF.sub(sub, text)
+    text = text.replace("${CLAUDE_PLUGIN_ROOT}", "${CURSOR_PLUGIN_ROOT}")
+    text = text.replace("CLAUDE_PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT")
+    return text
+
+
+def strip_mcp_servers(text: str) -> str:
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return text
+    fm = re.sub(r"^mcpServers:\n(?:[ \t]+.*\n?)*", "", m.group(1) + "\n", flags=re.M).rstrip("\n")
+    return f"---\n{fm}\n---\n" + text[m.end():]
+
+
+def cursor_plugin_hooks() -> dict:
+    """Native Cursor plugin hooks: sessionStart + shell/session audit. Paths use CURSOR_PLUGIN_ROOT."""
+    return {
+        "hooks": {
+            "sessionStart": [
+                {
+                    "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/session-init.sh\"",
+                    "timeout": 10,
+                }
+            ],
+            "beforeShellExecution": [
+                {
+                    "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/audit.sh\"",
+                    "timeout": 5,
+                }
+            ],
+            "afterShellExecution": [
+                {
+                    "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/audit.sh\"",
+                    "timeout": 5,
+                }
+            ],
+            "stop": [
+                {
+                    "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/audit.sh\"",
+                    "timeout": 5,
+                }
+            ],
+            "sessionEnd": [
+                {
+                    "command": "\"${CURSOR_PLUGIN_ROOT}/scripts/audit.sh\"",
+                    "timeout": 5,
+                }
+            ],
+        }
+    }
+
+
+def plugin_contract_rule() -> str:
+    """Always-on contract for the marketplace Cursor plugin (self-contained; no .claude/ import assumed)."""
+    return (
+        "---\n"
+        "description: Daedalus session contract for the Cursor plugin — refine then hand off; "
+        "Plan → Code → Review → QA; read the project profile before planning or coding\n"
+        "alwaysApply: true\n"
+        "---\n\n"
+        "# Workflow contract (Cursor plugin)\n\n"
+        "This install is the **daedalus** Cursor Plugin (`plugins/daedalus-cursor`). "
+        "Scripts live under `${CURSOR_PLUGIN_ROOT}/scripts/`.\n\n"
+        "## Before planning or coding\n\n"
+        "1. **Read `.workflow/profile.json`**, or run "
+        "`python3 -I ${CURSOR_PLUGIN_ROOT}/scripts/detect-stack.py --stdout` (read-only). "
+        "The `sessionStart` hook is fire-and-forget — do not assume its summary arrived.\n"
+        "2. **Resolve config and commands** with "
+        "`python3 -I ${CURSOR_PLUGIN_ROOT}/scripts/workflow.py config resolve --json` and "
+        "`… config commands --json`. Run only commands reported `trusted: true` and `unsafe: false`; "
+        "ask before any other, or run `/setup`.\n"
+        "3. **Load pack sections** for the roots you touch (Build / Test / Review) from "
+        "`${CURSOR_PLUGIN_ROOT}/skills/stacks/`, or `_generic.md` when none match.\n\n"
+        "## Cycle and modes\n\n"
+        "- Refine the request into a tight brief, then hand off (`token-policy`).\n"
+        "- Plan → Code → Review/Test → Manual QA → Plan (`compounding-dev-cycle`).\n"
+        "- Modes (`claude-code`): ASK (no edits) → PLAN (`docs/plans/**` only) → "
+        "AGENT Code (`implementer` per layer, then `test-runner`) → AGENT Review (`/argus --local`) → "
+        "AGENT QA (`qa-tester` when a UI is present).\n"
+        "- After `/feature-plan` or `/apply-ticket`, clear context, then `/project-manager <plan-path>`.\n"
+        "- Do not commit, push, or open a pull request unless the user explicitly asks.\n\n"
+        "## Invoking work\n\n"
+        "- Slash commands are plugin commands (`/setup`, `/feature-plan`, …). "
+        "Use the text typed after the command as arguments (no `$ARGUMENTS`).\n"
+        "- Delegate to subagents by name (`implementer`, `test-runner`, `argus`, `qa-tester`, "
+        "`tech-stack-researcher`, `technical-writer`). `argus` and `qa-tester` are `readonly: true`.\n"
+        "- Browser QA is the companion plugin **daedalus-qa** (Playwright MCP).\n"
+    )
+
+
+def version_mismatch() -> str:
+    path = hub / ".claude/scripts/lib/version.py"
+    found = (
+        re.search(r'^DAEDALUS_VERSION\s*=\s*"([^"]+)"', path.read_text(encoding="utf-8"), re.M)
+        if path.is_file()
+        else None
+    )
+    if found is None:
+        return f"cannot read DAEDALUS_VERSION from {path.relative_to(hub)}"
+    if found.group(1) != VERSION:
+        return (
+            f"version mismatch: .claude/scripts/lib/version.py says {found.group(1)}, "
+            f"scripts/build-cursor.sh VERSION says {VERSION}; set both to the same value"
+        )
+    return ""
+
+
+def build_thin_layer(out_cursor: Path) -> None:
+    """Write a complete `.cursor` thin layer into out_cursor (script-install path)."""
     if out_cursor.exists():
         shutil.rmtree(out_cursor)
     out_cursor.mkdir(parents=True)
 
-    # --- overrides: contract, mcp, hooks, readonly agents ---
     contract = OVERRIDES / "workflow-contract.mdc"
     if not contract.is_file():
         raise SystemExit(f"missing {contract}")
@@ -237,12 +423,10 @@ def build(out_cursor: Path) -> None:
         src = OVERRIDES / name
         if not src.is_file():
             raise SystemExit(f"missing {src}")
-        # Normalize JSON formatting for stable --check.
         put(out_cursor / name, json.dumps(json.loads(src.read_text(encoding="utf-8")), indent=2) + "\n")
 
     files = tracked_claude()
 
-    # --- agents: every role under .cursor/agents (Agents UI); overrides win for argus/qa-tester ---
     for rel in files:
         path = Path(rel)
         if path.parent != Path(".claude/agents") or path.suffix != ".md":
@@ -260,7 +444,6 @@ def build(out_cursor: Path) -> None:
         if not (out_cursor / "agents" / f"{required}.md").is_file():
             raise SystemExit(f"missing agent {required} (need .claude/agents or cursor-overrides/agents)")
 
-    # --- always-on rules from .claude/rules ---
     for rel in files:
         path = Path(rel)
         if path.parent != Path(".claude/rules") or path.suffix != ".md":
@@ -271,7 +454,6 @@ def build(out_cursor: Path) -> None:
             workflow_rule(name, (hub / rel).read_text(encoding="utf-8")),
         )
 
-    # --- stack packs → auto-attached rules ---
     for rel in files:
         path = Path(rel)
         if path.parent != Path(".claude/skills/stacks") or path.suffix != ".md":
@@ -288,7 +470,6 @@ def build(out_cursor: Path) -> None:
             stack_rule(path.stem, text, files_g, weak, signals),
         )
 
-    # --- commands → Cursor skills ---
     for rel in files:
         path = Path(rel)
         if path.parent != Path(".claude/commands") or path.suffix != ".md":
@@ -302,12 +483,321 @@ def build(out_cursor: Path) -> None:
     put(
         out_cursor / "README.md",
         "# Generated Cursor thin layer\n\n"
-        "Do not edit by hand. Regenerate with `scripts/build-cursor.sh` from `.claude/` and `cursor-overrides/`.\n"
-        "Install into a project with `./install.sh --project <repo> --cursor` (also copies `.claude/`).\n",
+        "Do not edit by hand. Regenerate with `scripts/build-cursor.sh` from `.claude/` and `cursor-overrides/`.\n\n"
+        "**Prefer the Cursor Plugin** for end users: install `daedalus` from this repo's "
+        "`.cursor-plugin/marketplace.json` (Customize → import marketplace), or copy "
+        "`plugins/daedalus-cursor` into `~/.cursor/plugins/local/daedalus`. "
+        "See the root README **Cursor** section.\n\n"
+        "Script fallback: `./install.sh --project <repo> --cursor` (also copies `.claude/`).\n",
     )
 
 
-def snapshot(cursor_root: Path) -> dict[str, bytes]:
+def build_marketplace_plugins(out: Path) -> None:
+    """Write self-contained Cursor Plugins under out/plugins/daedalus-cursor{,-qa} + marketplace.json."""
+    roots = {
+        MAIN_CURSOR: out / "plugins" / MAIN_CURSOR,
+        QA_CURSOR: out / "plugins" / QA_CURSOR,
+    }
+    for root in roots.values():
+        if root.exists():
+            shutil.rmtree(root)
+        root.mkdir(parents=True)
+
+    files = tracked_claude()
+
+    # --- scripts + hook scripts ---
+    for rel in files:
+        src = hub / rel
+        parts = Path(rel).parts[1:]  # drop .claude
+        kind = parts[0]
+        executable = bool(src.stat().st_mode & stat.S_IXUSR)
+        if kind == "settings.json" or rel.endswith(("audit.log", ".DS_Store")):
+            continue
+        if kind == "hooks":
+            if parts[-1] in HOOK_SCRIPTS:
+                put(roots[MAIN_CURSOR] / "scripts" / parts[-1], src.read_bytes(), True)
+                if ships_in_qa(parts[-1]) or parts[-1] in HOOK_SCRIPTS:
+                    # QA companion also needs session-init when used alone? Keep audit+session on main only.
+                    # QA ships detect/workflow for /manual-test; hooks stay on main plugin.
+                    pass
+            continue
+        if kind == "scripts":
+            rel_script = "/".join(parts[1:])
+            targets = [MAIN_CURSOR]
+            if ships_in_qa(rel_script):
+                targets.append(QA_CURSOR)
+            data: str | bytes
+            if src.suffix == ".md":
+                data = rewrite_plugin_paths(src.read_text(encoding="utf-8"))
+            else:
+                data = src.read_bytes()
+            for plugin in targets:
+                put(roots[plugin].joinpath(*parts), data, executable)
+            continue
+        if kind == "skills" and rel.startswith(SCHEMA_SRC) and rel.endswith(".schema.json"):
+            put(roots[QA_CURSOR].joinpath(QA_SCHEMA_DEST, parts[-1]), src.read_bytes(), False)
+
+    # --- commands → commands/ ---
+    for rel in files:
+        path = Path(rel)
+        if path.parent != Path(".claude/commands") or path.suffix != ".md":
+            continue
+        name = path.stem
+        plugin = owner_of("commands", name)
+        put(
+            roots[plugin] / "commands" / f"{name}.md",
+            plugin_command(name, (hub / rel).read_text(encoding="utf-8")),
+        )
+
+    # --- agents ---
+    for rel in files:
+        path = Path(rel)
+        if path.parent != Path(".claude/agents") or path.suffix != ".md":
+            continue
+        name = path.stem
+        plugin = owner_of("agents", name)
+        text = cursor_agent(name, (hub / rel).read_text(encoding="utf-8"))
+        text = strip_mcp_servers(text)
+        text = rewrite_plugin_paths(text)
+        # Marketplace agents should not point at thin-layer .claude/.cursor paths.
+        text = text.replace(
+            "of the `.claude/` folder this agent was loaded from",
+            "under `${CURSOR_PLUGIN_ROOT}/skills`",
+        )
+        put(roots[plugin] / "agents" / f"{name}.md", text)
+
+    # Readonly overrides win content when present, then path-rewrite for plugin install.
+    for name in READONLY_AGENTS:
+        override = OVERRIDES / "agents" / f"{name}.md"
+        if not override.is_file():
+            continue
+        plugin = owner_of("agents", name)
+        text = rewrite_plugin_paths(override.read_text(encoding="utf-8"))
+        text = re.sub(
+            r"The skill lives in `skills/argus-rubric/` of the `.claude/` folder this agent was loaded from:.*?\n",
+            "The skill lives under `${CURSOR_PLUGIN_ROOT}/skills/argus-rubric/` "
+            "(stacks under `${CURSOR_PLUGIN_ROOT}/skills/stacks/`).\n",
+            text,
+            count=1,
+            flags=re.S,
+        )
+        text = text.replace(
+            "in the same `.claude/` folder",
+            "under `${CURSOR_PLUGIN_ROOT}/skills/argus/domains/`",
+        )
+        text = text.replace(
+            "Playwright is declared in `.cursor/mcp.json` for Cursor installs (this agent has no `mcpServers` frontmatter).",
+            "Playwright is declared in this plugin's `mcp.json` (this agent has no `mcpServers` frontmatter).",
+        )
+        # Thin-layer path leftovers are not meaningful in a marketplace plugin.
+        text = text.replace(" (also mirrored under `.cursor/rules/workflow/`)", "")
+        text = text.replace(" or `.cursor/rules/stacks/*.mdc`", "")
+        put(roots[plugin] / "agents" / f"{name}.md", text)
+
+    # --- skills (shared knowledge; not the workflow commands) ---
+    for rel in files:
+        path = Path(rel)
+        if len(path.parts) < 3 or path.parts[1] != "skills":
+            continue
+        skill_name = path.parts[2]
+        plugin = owner_of("skills", skill_name)
+        dest = roots[plugin].joinpath(*path.parts[1:])
+        if path.suffix == ".md":
+            put(dest, rewrite_plugin_paths((hub / rel).read_text(encoding="utf-8")))
+        else:
+            src = hub / rel
+            put(dest, src.read_bytes(), bool(src.stat().st_mode & stat.S_IXUSR))
+
+    # --- rules: contract + workflow + stacks (flattened for discovery) ---
+    put(roots[MAIN_CURSOR] / "rules" / "workflow-contract.mdc", plugin_contract_rule())
+    for rel in files:
+        path = Path(rel)
+        if path.parent != Path(".claude/rules") or path.suffix != ".md":
+            continue
+        put(
+            roots[MAIN_CURSOR] / "rules" / f"{path.stem}.mdc",
+            rewrite_plugin_paths(workflow_rule(path.stem, (hub / rel).read_text(encoding="utf-8"))),
+        )
+    for rel in files:
+        path = Path(rel)
+        if path.parent != Path(".claude/skills/stacks") or path.suffix != ".md":
+            continue
+        if path.name.startswith("_") or path.name in ("SKILL.md", "failure-modes.md"):
+            continue
+        text = (hub / rel).read_text(encoding="utf-8")
+        detected = pack_detect(text)
+        if not detected:
+            continue
+        files_g, weak, signals = detected
+        put(
+            roots[MAIN_CURSOR] / "rules" / f"stack-{path.stem}.mdc",
+            rewrite_plugin_paths(stack_rule(path.stem, text, files_g, weak, signals)),
+        )
+
+    put(
+        roots[MAIN_CURSOR] / "hooks" / "hooks.json",
+        json.dumps(cursor_plugin_hooks(), indent=2) + "\n",
+    )
+    put(
+        roots[QA_CURSOR] / "mcp.json",
+        json.dumps({"mcpServers": {"playwright": PLAYWRIGHT}}, indent=2) + "\n",
+    )
+
+    if LOGO_SRC.is_file():
+        put(roots[MAIN_CURSOR] / "assets" / "logo.svg", LOGO_SRC.read_bytes())
+        put(roots[QA_CURSOR] / "assets" / "logo.svg", LOGO_SRC.read_bytes())
+
+    meta = {
+        MAIN_CURSOR: (
+            "Plug-and-play Plan → Code → Review → QA workflow for Cursor: detects each project's stacks "
+            "and commands into .workflow/profile.json, plans per layer, implements with stack packs, "
+            "tests with safe commands, and reviews with Argus. Browser QA is the daedalus-qa companion."
+        ),
+        QA_CURSOR: (
+            "Browser QA companion for daedalus on Cursor: the qa-tester role, the manual-qa skill and "
+            "/manual-test, with the Playwright MCP server. Install only for projects with a UI."
+        ),
+    }
+    manifests = {
+        MAIN_CURSOR: {
+            "name": MAIN_NAME,
+            "displayName": "Daedalus",
+            "version": VERSION,
+            "description": meta[MAIN_CURSOR],
+            "author": {"name": OWNER},
+            "repository": REPO_URL,
+            "homepage": REPO_URL,
+            "license": "MIT",
+            "keywords": [
+                "workflow",
+                "planning",
+                "code-review",
+                "testing",
+                "stack-detection",
+                "argus",
+            ],
+            "logo": "assets/logo.svg",
+            "rules": "rules",
+            "agents": "agents",
+            "skills": "skills",
+            "commands": "commands",
+            "hooks": "hooks/hooks.json",
+        },
+        QA_CURSOR: {
+            "name": QA_NAME,
+            "displayName": "Daedalus QA",
+            "version": VERSION,
+            "description": meta[QA_CURSOR],
+            "author": {"name": OWNER},
+            "repository": REPO_URL,
+            "homepage": REPO_URL,
+            "license": "MIT",
+            "keywords": ["qa", "playwright", "browser-testing"],
+            "logo": "assets/logo.svg",
+            "agents": "agents",
+            "skills": "skills",
+            "commands": "commands",
+            "mcpServers": "mcp.json",
+        },
+    }
+    for key, root in roots.items():
+        put(
+            root / ".cursor-plugin" / "plugin.json",
+            json.dumps(manifests[key], indent=2, ensure_ascii=False) + "\n",
+        )
+
+    repo_slug = REPO_URL.split("github.com/", 1)[1]
+    readmes = {
+        MAIN_CURSOR: f"""# {MAIN_NAME} (Cursor Plugin)
+
+A plug-and-play Plan → Code → Review → QA workflow for **Cursor**. At session start it detects the project's
+stacks, commands and integrations into `.workflow/profile.json`; `/setup` confirms them. `/feature-plan` writes a
+plan with one task block per layer, and `/project-manager` runs `implementer` per layer, then `test-runner`, then
+an Argus review.
+
+## Install (Cursor)
+
+**Option A — team / local marketplace (recommended)**
+
+1. Open **Customize** in the Cursor sidebar.
+2. Add this repository as a marketplace (import from GitHub: `{repo_slug}`), or ask a team admin to add it under
+   Dashboard → Plugins & MCPs.
+3. Install **daedalus** (user or project scope).
+4. Projects with a UI: also install **daedalus-qa**.
+
+**Option B — local plugin folder (development)**
+
+```bash
+mkdir -p ~/.cursor/plugins/local
+rm -rf ~/.cursor/plugins/local/daedalus
+cp -R plugins/daedalus-cursor ~/.cursor/plugins/local/daedalus
+# UI projects:
+rm -rf ~/.cursor/plugins/local/daedalus-qa
+cp -R plugins/daedalus-cursor-qa ~/.cursor/plugins/local/daedalus-qa
+```
+
+Then **Developer: Reload Window**, open Customize, and confirm rules / commands / agents are listed.
+
+**Option C — script thin layer** (copies into the repo; also installs `.claude/`):
+
+```bash
+./install.sh --project /path/to/your/repo --cursor
+```
+
+## After install
+
+```
+/setup
+/feature-plan my-feature
+# clear chat, then:
+/project-manager docs/plans/my-feature.md
+```
+
+Generated by `scripts/build-cursor.sh`; don't edit it here.
+""",
+        QA_CURSOR: f"""# {QA_NAME} (Cursor Plugin)
+
+Browser QA companion for the **daedalus** Cursor plugin. Adds `qa-tester`, the `manual-qa` skill and
+`/manual-test`, with the Playwright MCP server. Needs Node.js 18+ and Chrome. Install only for UI projects.
+
+## Install
+
+Install **daedalus-qa** from the same Cursor marketplace as daedalus, or copy
+`plugins/daedalus-cursor-qa` to `~/.cursor/plugins/local/daedalus-qa`.
+
+Generated by `scripts/build-cursor.sh`; don't edit it here.
+""",
+    }
+    for key, root in roots.items():
+        put(root / "README.md", readmes[key])
+
+    marketplace = {
+        "name": MAIN_NAME,
+        "owner": {"name": OWNER},
+        "metadata": {
+            "description": "Daedalus plug-and-play Plan → Code → Review → QA workflow for Cursor, plus the browser-QA companion.",
+            "version": VERSION,
+        },
+        "plugins": [
+            {
+                "name": MAIN_NAME,
+                "source": f"./plugins/{MAIN_CURSOR}",
+                "description": meta[MAIN_CURSOR],
+            },
+            {
+                "name": QA_NAME,
+                "source": f"./plugins/{QA_CURSOR}",
+                "description": meta[QA_CURSOR],
+            },
+        ],
+    }
+    mp_dir = out / ".cursor-plugin"
+    if mp_dir.exists():
+        shutil.rmtree(mp_dir)
+    put(mp_dir / "marketplace.json", json.dumps(marketplace, indent=2, ensure_ascii=False) + "\n")
+
+
+def snapshot_thin(cursor_root: Path) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     if not cursor_root.is_dir():
         return files
@@ -317,9 +807,30 @@ def snapshot(cursor_root: Path) -> dict[str, bytes]:
     return files
 
 
+def snapshot_marketplace(base: Path) -> dict[str, bytes]:
+    files: dict[str, bytes] = {}
+    for top in (
+        Path("plugins") / MAIN_CURSOR,
+        Path("plugins") / QA_CURSOR,
+        Path(".cursor-plugin"),
+    ):
+        root = base / top
+        if not root.exists():
+            continue
+        for p in sorted(root.rglob("*")):
+            if p.is_file():
+                files[str(p.relative_to(base))] = p.read_bytes()
+    return files
+
+
 def main() -> int:
+    mismatch = version_mismatch()
+    if mismatch:
+        print(mismatch)
+        return 1
+
     args = sys.argv[1:]
-    default_out = hub / "cursor" / ".cursor"
+    default_thin = hub / "cursor" / ".cursor"
 
     if "--out" in args:
         index = args.index("--out")
@@ -331,15 +842,20 @@ def main() -> int:
         if out.exists() and any(out.rglob("*")):
             print("--out must be empty or new", file=sys.stderr)
             return 2
-        build(out)
-        print(f"built {len(snapshot(out))} files into {out}")
+        build_thin_layer(out)
+        print(f"built {len(snapshot_thin(out))} thin-layer files into {out}")
         return 0
 
     if "--check" in args:
         with tempfile.TemporaryDirectory() as tmp:
-            fresh_path = Path(tmp) / ".cursor"
-            build(fresh_path)
-            fresh, committed = snapshot(fresh_path), snapshot(default_out)
+            tmp_path = Path(tmp)
+            fresh_thin = tmp_path / ".cursor"
+            build_thin_layer(fresh_thin)
+            build_marketplace_plugins(tmp_path)
+            fresh = {f"thin:{k}": v for k, v in snapshot_thin(fresh_thin).items()}
+            fresh.update(snapshot_marketplace(tmp_path))
+            committed = {f"thin:{k}": v for k, v in snapshot_thin(default_thin).items()}
+            committed.update(snapshot_marketplace(hub))
         problems = sorted(set(fresh) ^ set(committed)) + sorted(
             k for k in set(fresh) & set(committed) if fresh[k] != committed[k]
         )
@@ -352,8 +868,18 @@ def main() -> int:
         )
         return 1 if problems else 0
 
-    build(default_out)
-    print(f"built {len(snapshot(default_out))} files into cursor/.cursor/")
+    build_thin_layer(default_thin)
+    # Remove only our Cursor plugin outputs (never wipe Claude plugins/daedalus*).
+    for name in (MAIN_CURSOR, QA_CURSOR):
+        shutil.rmtree(hub / "plugins" / name, ignore_errors=True)
+    shutil.rmtree(hub / ".cursor-plugin", ignore_errors=True)
+    build_marketplace_plugins(hub)
+    n_thin = len(snapshot_thin(default_thin))
+    n_plug = len(snapshot_marketplace(hub))
+    print(
+        f"built {n_thin} thin-layer files into cursor/.cursor/ and "
+        f"{n_plug} marketplace files into plugins/{MAIN_CURSOR}/, plugins/{QA_CURSOR}/, .cursor-plugin/"
+    )
     return 0
 
 

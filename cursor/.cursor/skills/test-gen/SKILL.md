@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 ## Target
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 **Interpret the arguments as:** a file path, an endpoint (`GET /orders/{id}`), a component, or a symbol, optionally followed by AC ids from a plan to map tests to. Empty → ask once and stop.
 

@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.qa/1",
+  "title": "QA record (daedalus.qa/1)",
+  "description": "docs/qa/<slug>-qa-N.json, written by `artifacts.py qa-assemble` (plan §3.3, AC-7): the tester's cases plus facts the command collects (commit, dirty flag, source fingerprint, UTC time, base-URL kind, auth mode, design reference). `verdict` is computed, never copied: FAIL if any case fails, else BLOCKED if any is blocked, else PASS. The Markdown report is rendered from this record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "slug", "run", "commit", "dirty", "source_fingerprint", "ts", "base_url_kind", "auth_mode",
+               "design_reference", "verdict", "cases"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.qa/1"},
+    "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "run": {"type": "integer", "minimum": 1},
+    "plan_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "plan_digest"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "plan_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "commit": {"type": "string", "minLength": 1},
+    "dirty": {"type": "boolean"},
+    "source_fingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overall", "roots"],
+      "properties": {
+        "overall": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "roots": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}}
+      }
+    },
+    "ts": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "base_url_kind": {"type": "string", "enum": ["local", "mockup", "staging", "other", "none"]},
+    "auth_mode": {"type": "string", "enum": ["attended", "unattended", "none"]},
+    "design_reference": {"type": ["string", "null"]},
+    "verdict": {"type": "string", "enum": ["PASS", "FAIL", "BLOCKED"]},
+    "cases": {"type": "array", "items": {"$ref": "#/definitions/case"}},
+    "blocked": {"type": "array", "items": {"$ref": "#/definitions/blocked"}},
+    "mockup_comparison": {"type": "array", "items": {"$ref": "#/definitions/mockup_row"}},
+    "observations": {"type": "array", "items": {"type": "string"}}
+  },
+  "definitions": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ac", "case", "route", "verdict", "expected", "actual", "evidence"],
+      "properties": {
+        "ac": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*:AC-[0-9]+$"},
+        "case": {"type": "string", "minLength": 1},
+        "route": {"type": "string"},
+        "preconditions": {"type": "string"},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "verdict": {"type": "string", "enum": ["PASS", "FAIL", "BLOCKED"]},
+        "expected": {"type": "string"},
+        "actual": {"type": "string"},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "console": {"type": "string"},
+        "note": {"type": "string"}
+      }
+    },
+    "blocked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case", "blocker", "user_action"],
+      "properties": {
+        "case": {"type": "string"},
+        "blocker": {"type": "string"},
+        "user_action": {"type": "string"}
+      }
+    },
+    "mockup_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["element", "mockup", "actual", "result"],
+      "properties": {
+        "element": {"type": "string"},
+        "mockup": {"type": "string"},
+        "actual": {"type": "string"},
+        "result": {"type": "string"}
+      }
+    }
+  }
+}

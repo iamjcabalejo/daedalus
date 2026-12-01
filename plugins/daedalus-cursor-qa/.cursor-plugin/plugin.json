@@ -1,0 +1,22 @@
+{
+  "name": "daedalus-qa",
+  "displayName": "Daedalus QA",
+  "version": "0.5.0",
+  "description": "Browser QA companion for daedalus on Cursor: the qa-tester role, the manual-qa skill and /manual-test, with the Playwright MCP server. Install only for projects with a UI.",
+  "author": {
+    "name": "iamjcabalejo"
+  },
+  "repository": "https://github.com/iamjcabalejo/daedalus",
+  "homepage": "https://github.com/iamjcabalejo/daedalus",
+  "license": "MIT",
+  "keywords": [
+    "qa",
+    "playwright",
+    "browser-testing"
+  ],
+  "logo": "assets/logo.svg",
+  "agents": "agents",
+  "skills": "skills",
+  "commands": "commands",
+  "mcpServers": "mcp.json"
+}

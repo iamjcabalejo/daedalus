@@ -14,7 +14,7 @@ Analyze the following task and create a clear, actionable implementation plan.
 
 ## Task
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 ## Agent Definitions
 

@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.plan/1",
+  "title": "Plan contract (daedalus.plan/1)",
+  "description": "The JSON twin of a plan's contract fences (plan §3.6): docs/plans/<slug>.json. Prose outside the fences isn't part of it, so prose edits don't change plan_digest. `ac.items[].id` is the bare id (AC-1); `slug` (the plan file's stem) qualifies it (<slug>:AC-1). The task shape in definitions.task mirrors task.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "slug", "workflow", "ac", "layers", "files", "manual_qa"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.plan/1"},
+    "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "title": {"type": "string"},
+    "workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"type": "string", "minLength": 1},
+        "tier": {"type": "string", "enum": ["auto", "trivial", "standard", "full", "critical"]},
+        "security": {"type": "string", "enum": ["critical", "none"]},
+        "performance": {"type": "string", "enum": ["critical", "none"]}
+      }
+    },
+    "ac": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "items"],
+      "properties": {
+        "format": {"type": "string", "enum": ["bullets", "table"]},
+        "columns": {"type": "array", "items": {"type": "string"}},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^AC-[0-9]+$"},
+              "text": {"type": "string", "minLength": 1},
+              "extra": {"type": "object", "additionalProperties": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layer", "roots", "packs", "tasks"],
+        "properties": {
+          "layer": {"type": "string", "minLength": 1},
+          "roots": {"type": "array", "items": {"type": "string"}},
+          "packs": {"type": "array", "items": {"type": "string"}},
+          "tasks": {"type": "array", "items": {"$ref": "#/definitions/task"}}
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["create", "modify", "delete"],
+      "properties": {
+        "create": {"type": "array", "items": {"$ref": "#/definitions/file"}},
+        "modify": {"type": "array", "items": {"$ref": "#/definitions/file"}},
+        "delete": {"type": "array", "items": {"$ref": "#/definitions/file"}}
+      }
+    },
+    "manual_qa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["applicable", "cases"],
+      "properties": {
+        "applicable": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "base_url": {"type": "string"},
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ac", "route", "steps", "expected"],
+            "properties": {
+              "ac": {"type": "string", "minLength": 1},
+              "route": {"type": "string"},
+              "steps": {"type": "string"},
+              "expected": {"type": "string"},
+              "mockup_state": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "tdd_waivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ac", "reason"],
+        "properties": {
+          "ac": {"type": "string", "pattern": "^AC-[0-9]+$"},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "note": {"type": "string"}
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "layer", "title", "done", "files", "ac"],
+      "properties": {
+        "schema": {"type": "string", "const": "daedalus.task/1"},
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "layer": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "done": {"type": "boolean"},
+        "files": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "ac": {"type": "array", "items": {"type": "string", "pattern": "^AC-[0-9]+$"}},
+        "depends_on": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "writes": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

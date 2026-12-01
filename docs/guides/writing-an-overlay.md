@@ -4,6 +4,10 @@ An overlay adds one team's or organization's specifics to the generic workflow w
 
 The format reference, with the install mapping and the backup steps, is [overlays/_template/README.md](../../overlays/_template/README.md). This guide is the walkthrough.
 
+## In plain English
+
+An **overlay** is your team’s **private sticky notes** on top of the public playbook: which ticket tool you use, business rules Argus should enforce (“refunds never auto-approve”), how QA signs in, chat for daily reports. It is **not** shipped in the open-source plugin, so company specifics stay out of the shared repo. Install or copy it for your machines; everyone else still gets the generic Daedalus.
+
 ## 1. Start from the template
 
 ```bash

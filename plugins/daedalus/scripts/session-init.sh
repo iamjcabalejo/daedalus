@@ -14,14 +14,29 @@
 input="$(cat 2>/dev/null || true)"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" || exit 0
 # This install's scripts folder, from the hook's own real location (never from the project or the environment):
-# a plugin ships the hook in ${CLAUDE_PLUGIN_ROOT}/scripts/ next to workflow.py; a script install in <.claude>/hooks/.
+# a Claude/Cursor plugin ships the hook in ${CLAUDE_PLUGIN_ROOT|CURSOR_PLUGIN_ROOT}/scripts/ next to workflow.py;
+# a script install keeps it in <.claude>/hooks/ (or the Cursor thin layer points at that copy).
 if [ -f "$here/workflow.py" ]; then
     scripts="$here"
 else
     scripts="$(cd "$here/../scripts" 2>/dev/null && pwd -P)"
 fi
 
-HOOK_INPUT="$input" SCRIPTS_DIR="$scripts" HUB_DIR="$(cd "$here/.." && pwd)" PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-}" python3 -I - <<'PY' 2>/dev/null || exit 0
+# Prefer the host's own plugin root; either one marks a plugin install for contract text.
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+    plugin_root="$CLAUDE_PLUGIN_ROOT"
+    plugin_host="claude"
+elif [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
+    plugin_root="$CURSOR_PLUGIN_ROOT"
+    plugin_host="cursor"
+else
+    plugin_root=""
+    plugin_host=""
+fi
+
+HOOK_INPUT="$input" SCRIPTS_DIR="$scripts" HUB_DIR="$(cd "$here/.." && pwd)" \
+PLUGIN_ROOT="$plugin_root" PLUGIN_HOST="$plugin_host" \
+python3 -I - <<'PY' 2>/dev/null || exit 0
 import json, os, re, shlex, subprocess, sys, time
 from pathlib import Path
 
@@ -36,7 +51,10 @@ project = os.environ.get("CLAUDE_PROJECT_DIR") or (roots[0] if roots else "") or
 scripts = os.path.realpath(os.environ["SCRIPTS_DIR"]) if os.environ.get("SCRIPTS_DIR") else ""
 commands_cli = f"python3 -I {shlex.quote(os.path.join(scripts, 'workflow.py'))} config commands --json" if scripts \
     else "workflow.py config commands --json"
-SETUP = "/daedalus:setup" if os.environ.get("PLUGIN_ROOT") else "/setup"
+plugin_host = os.environ.get("PLUGIN_HOST") or ""
+plugin_root = os.environ.get("PLUGIN_ROOT") or ""
+# Claude Code namespaces plugin commands; Cursor plugins keep bare names and ship always-on rules.
+SETUP = "/daedalus:setup" if plugin_host == "claude" else "/setup"
 
 contract = (
     "Workflow: refine the request, then hand off (token-policy); Plan -> Code -> Review -> QA (compounding cycle). "
@@ -46,8 +64,8 @@ contract = (
     "Use graphify only when the profile shows a graph. /feature-plan or /apply-ticket write the plan; "
     "then /clear and /project-manager run Code, Review and QA. Modes: .claude/rules/claude-code.md."
 )
-if os.environ.get("PLUGIN_ROOT"):
-    # Plugins can't ship always-on rules, so name the prefixes and point at the contract skill.
+if plugin_host == "claude" and plugin_root:
+    # Claude Code plugins can't ship always-on rules, so name the prefixes and point at the contract skill.
     contract = (
         "Workflow: installed as the daedalus plugin. Commands are /daedalus:<name> (for example /daedalus:feature-plan, "
         "/daedalus:project-manager); spawn roles as daedalus:implementer, daedalus:test-runner, daedalus:argus; "
@@ -56,6 +74,18 @@ if os.environ.get("PLUGIN_ROOT"):
         "Plan -> Code -> Review -> QA; facts from .workflow/profile.json; "
         f"run only the commands `{commands_cli}` reports trusted and not unsafe (ask before any other, "
         "or run /daedalus:setup); graphify only when a graph exists; never commit or push unless asked."
+    )
+elif plugin_host == "cursor" and plugin_root:
+    # Cursor Plugins ship always-on rules + bare commands; still remind the agent to read the profile
+    # because sessionStart is fire-and-forget.
+    contract = (
+        "Workflow: installed as the daedalus Cursor plugin. Commands are bare (/setup, /feature-plan, "
+        "/project-manager, …); delegate to subagents by name (implementer, test-runner, argus, qa-tester). "
+        "Browser QA is the companion plugin daedalus-qa (/manual-test, qa-tester) with Playwright MCP. "
+        "Always-on rules are active; still read .workflow/profile.json (or run detect-stack.py --stdout) "
+        "before planning or coding. "
+        f"Run only the commands `{commands_cli}` reports trusted and not unsafe; ask before any other, "
+        "or run /setup. Graphify only when a graph exists; never commit or push unless asked."
     )
 summary = ""
 started = time.monotonic()

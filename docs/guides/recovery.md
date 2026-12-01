@@ -2,6 +2,10 @@
 
 Run state lives under `.workflow/runs/<run-id>/` (gitignored). The journal (`events.jsonl`) is **integrity-checked, not tamper-proof**: a hash chain catches naive edits; it is not a security boundary.
 
+## In plain English
+
+A long `/project-manager` run is like a **job ticket with a checklist**. Progress is saved as you go. If the chat dies mid-way, you **resume the same ticket** instead of starting from zero. A **lease** is just “who is allowed to mark steps done right now,” so two sessions do not fight over the same run. Cancel stops new work; it does not delete your code. Repairing a broken journal is a last resort after you confirm what to keep.
+
 ## Everyday commands
 
 | Goal | Command |

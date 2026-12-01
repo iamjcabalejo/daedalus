@@ -6,6 +6,15 @@ Daedalus decides two things deterministically, in code, instead of leaving them 
 
 Both are read through one command line, `workflow.py`, which every hook, command and role uses. This guide explains the rules, how to inspect them, and how to set organization policy.
 
+## In plain English
+
+Two safety questions are answered by **rules in code**, not by the AI’s mood:
+
+1. **Whose settings win?** Organization policy can tighten security; a single repo cannot loosen “never auto-deploy” on its own.
+2. **Which commands may run without asking?** Only ones that clearly come from *your* project files (or that you personally trusted). Anything that looks like deploy / migrate / destroy still needs a human yes.
+
+If the assistant suddenly asks before running a test command, it usually means the command is new, changed, or not yet trusted for this clone — run `/setup` once, or see the details below.
+
 **Where `workflow.py` is:** `~/.claude/scripts/` (script install with `--user`), `<project>/.claude/scripts/` (`--project`), or the plugin's `scripts/` folder (`${CLAUDE_PLUGIN_ROOT}/scripts/` inside Claude Code; on disk, under `~/.claude/plugins/cache/`). The examples write it as `<scripts>`. Always run it as `python3 -I <scripts>/workflow.py …`: `-I` keeps the current folder off Python's import path, so a file in the project can't run inside Daedalus.
 
 ## 1. Trust levels

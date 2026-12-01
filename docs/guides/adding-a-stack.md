@@ -2,6 +2,10 @@
 
 A stack pack teaches every role about one language, framework or platform: how to build in it, what goes wrong in reviews, how to test it, and how to find its commands. Packs live in `.claude/skills/stacks/<name>.md`.
 
+## In plain English
+
+A **stack pack** is a short **field guide for one technology**. Without one, Daedalus still works with a generic guide plus the 19 failure-mode questions — and the review will say “we had no specialist notes for these files.” You add a pack when a language or platform shows up often enough that builders and inspectors need concrete signals (how retries look here, how auth is usually checked, which test command to run). Prefer extending an existing language pack over inventing a tiny pack for every framework.
+
 ## 1. Decide whether you need one
 
 - **A new language or platform** (Ruby, Rust, Kotlin, Elixir, a mobile framework): yes.

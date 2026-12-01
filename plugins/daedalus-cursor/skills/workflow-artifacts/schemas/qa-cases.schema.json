@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.qa-cases/1",
+  "title": "QA tester cases (daedalus.qa-cases/1)",
+  "description": "What `qa-tester` returns (plan §3.3): one entry per case with a verdict per AC. A claim: artifacts.py qa-assemble adds the facts the command collects and computes the overall verdict (FAIL if any case fails, else BLOCKED if any is blocked, else PASS). Every AC is a qualified id <plan-slug>:AC-n (PF-7).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "cases"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.qa-cases/1"},
+    "cases": {"type": "array", "items": {"$ref": "#/definitions/case"}},
+    "blocked": {"type": "array", "items": {"$ref": "#/definitions/blocked"}},
+    "mockup_comparison": {"type": "array", "items": {"$ref": "#/definitions/mockup_row"}},
+    "observations": {"type": "array", "items": {"type": "string"}}
+  },
+  "definitions": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ac", "case", "route", "verdict", "expected", "actual", "evidence"],
+      "properties": {
+        "ac": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*:AC-[0-9]+$"},
+        "case": {"type": "string", "minLength": 1},
+        "route": {"type": "string"},
+        "preconditions": {"type": "string"},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "verdict": {"type": "string", "enum": ["PASS", "FAIL", "BLOCKED"]},
+        "expected": {"type": "string"},
+        "actual": {"type": "string"},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "console": {"type": "string"},
+        "note": {"type": "string"}
+      }
+    },
+    "blocked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case", "blocker", "user_action"],
+      "properties": {
+        "case": {"type": "string"},
+        "blocker": {"type": "string"},
+        "user_action": {"type": "string"}
+      }
+    },
+    "mockup_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["element", "mockup", "actual", "result"],
+      "properties": {
+        "element": {"type": "string"},
+        "mockup": {"type": "string"},
+        "actual": {"type": "string"},
+        "result": {"type": "string"}
+      }
+    }
+  }
+}

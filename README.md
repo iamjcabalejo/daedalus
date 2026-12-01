@@ -13,6 +13,7 @@
   <a href="https://github.com/iamjcabalejo/daedalus/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/iamjcabalejo/daedalus/check.yml?branch=main&label=CI&logo=github" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA44F" alt="License: MIT"></a>
   <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white" alt="Claude Code plugin"></a>
+  <a href="#cursor"><img src="https://img.shields.io/badge/Cursor-plugin-000000?logo=cursor&logoColor=white" alt="Cursor plugin"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/python-3.8%2B%20%C2%B7%20stdlib%20only-3776AB?logo=python&logoColor=white" alt="Python 3.8+, standard library only"></a>
   <a href="#works-with-your-stack"><img src="https://img.shields.io/badge/works%20with-any%20language-14213D" alt="Works with any language"></a>
 </p>
@@ -93,6 +94,8 @@ Roles run only the commands your repo's own files reproduce or that you trusted,
 
 ## Quickstart
 
+### Claude Code
+
 Install the plugin from inside Claude Code:
 
 ```
@@ -116,6 +119,44 @@ Then, in any repo:
 ```
 
 That's the whole loop. Commit `.workflow/` so your team shares the profile.
+
+### Cursor
+
+Daedalus ships as a **Cursor Plugin** (rules, commands, agents, skills, hooks, scripts) plus an optional QA companion. Prefer the plugin over copying files into every repo.
+
+**1. Install the plugin**
+
+| Method | Steps |
+|---|---|
+| **Team / imported marketplace** | In Cursor, open **Customize** → add marketplace from GitHub `iamjcabalejo/daedalus` (or ask a team admin under Dashboard → Plugins & MCPs). Install **daedalus** at user or project scope. For UI projects, also install **daedalus-qa**. |
+| **Local (dev / offline)** | Copy the generated packages into Cursor's local plugin folder, then reload: |
+
+```bash
+git clone https://github.com/iamjcabalejo/daedalus.git && cd daedalus
+mkdir -p ~/.cursor/plugins/local
+rm -rf ~/.cursor/plugins/local/daedalus ~/.cursor/plugins/local/daedalus-qa
+cp -R plugins/daedalus-cursor ~/.cursor/plugins/local/daedalus
+cp -R plugins/daedalus-cursor-qa ~/.cursor/plugins/local/daedalus-qa   # UI projects only
+```
+
+Then run **Developer: Reload Window**, open **Customize**, and confirm **daedalus** rules, commands and agents are listed.
+
+**2. Run the loop** (bare command names — no `daedalus:` prefix):
+
+```
+/setup
+/feature-plan refund-button
+# clear the chat, then:
+/project-manager docs/plans/refund-button.md
+```
+
+**3. Optional script install** (copies `.claude/` + a thin `.cursor/` layer into a project; use when you cannot load plugins):
+
+```bash
+./install.sh --project /path/to/your/repo --cursor
+```
+
+Publishing to the public [Cursor Marketplace](https://cursor.com/marketplace) is a separate submit at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish); until listed, use a team marketplace or the local folder above. Details: [`plugins/daedalus-cursor/README.md`](plugins/daedalus-cursor/README.md).
 
 <details>
 <summary><b>No <code>/plugin</code> command?</b> (for example, the Claude desktop app's Code tab)</summary>
@@ -379,7 +420,7 @@ For complex work, `token-policy.md` asks for a short internal XML blueprint (`<r
 
 | Tool | For | Required |
 |---|---|---|
-| [Claude Code](https://claude.com/claude-code) | Running the workflow | Yes |
+| [Claude Code](https://claude.com/claude-code) **or** [Cursor](https://cursor.com) | Running the workflow | One of them |
 | Python 3.8+ (stdlib only) and `git` | Detector, hooks, scripts | Yes |
 | `gh` (signed in) and `jq` | `/argus` bundles and the GitHub ticket adapter | For `/argus` and GitHub tickets |
 | Linear, Jira, Microsoft 365 or Slack MCP | Ticket and chat adapters | Only for that system |
@@ -387,18 +428,31 @@ For complex work, `token-policy.md` asks for a short internal XML blueprint (`<r
 | Each project's own toolchain | `test-runner` runs the project's commands | Per project; a missing tool reports the check as BLOCKED, never as a code failure |
 | [Graphify](https://github.com/Graphify-Labs/graphify) CLI | Optional code-graph orientation | Optional |
 
+## Guides
+
+How the plugin works under the hood, plus operator how-tos. Each under-the-hood guide opens with an **In plain English** section. Index: [docs/guides/](docs/guides/README.md). Component map: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+| Guide | Topic |
+|---|---|
+| [Under the hood](docs/guides/under-the-hood.md) | What Daedalus is (playbook + safety rails) |
+| [Development cycle](docs/guides/development-cycle.md) | Plan → build → inspect → click-test |
+| [Roles](docs/guides/roles.md) | Builder, lab tech, inspector, browser QA |
+| [Argus and failure modes](docs/guides/argus-and-failure-modes.md) | Independent review + 19-item safety checklist |
+| [Profile and packs](docs/guides/profile-and-packs.md) | How it learns your project |
+| [Trust and policy](docs/guides/trust-and-policy.md) · [Recovery](docs/guides/recovery.md) · [Adding a stack](docs/guides/adding-a-stack.md) · [Overlays](docs/guides/writing-an-overlay.md) | Operator / maintainer |
+
 ## Make it yours
 
 - **Overlays.** A private folder adds one team's specifics: an always-on context rule, an Argus domain pack (business invariants), ticket keys and chat settings, sign-in notes for browser QA, and daily-report sources. Overlays are never part of this repository (`overlays/*` is gitignored; only `overlays/_template/` is tracked). Install one with `./install.sh --user --overlay overlays/<name>`, or copy it into `~/.claude/overlays/<name>/` for plugin installs. Guide: [docs/guides/writing-an-overlay.md](docs/guides/writing-an-overlay.md).
 - **New stacks.** Copy `.claude/skills/stacks/_template.md`; guide: [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md).
-- **Cursor.** Cursor imports `.claude/agents`, `.claude/skills` and the `.claude/settings*.json` hooks. Install the thin layer on top so rules, slash commands and readonly Argus/QA overrides work in Cursor:
+- **Cursor.** Prefer the Cursor Plugin (Quickstart above). The script thin layer remains for environments that cannot load plugins:
 
   ```bash
   ./install.sh --project /path/to/your/repo --cursor
   # or: ./install.sh --user --cursor
   ```
 
-  That copies `.claude/` plus `cursor/.cursor/` → `<repo>/.cursor/` (always-apply workflow rules, stack packs auto-attached by file globs, `/setup` `/feature-plan` `/project-manager` … as skills, `readonly` `argus`/`qa-tester`, Playwright in `mcp.json`, and a `sessionStart` hooks.json fallback). Both tools share `.workflow/`. Regenerate the layer with `scripts/build-cursor.sh` after editing `.claude/` or `cursor-overrides/`. If Cursor's Claude-settings import is off, the generated `hooks.json` still runs `.claude/hooks/session-init.sh`.
+  That copies `.claude/` plus `cursor/.cursor/` → `<repo>/.cursor/` (always-apply workflow rules, stack packs auto-attached by file globs, `/setup` `/feature-plan` `/project-manager` … as skills, `readonly` `argus`/`qa-tester`, Playwright in `mcp.json`, and a `sessionStart` hooks.json fallback). Both tools share `.workflow/`. Regenerate with `scripts/build-cursor.sh` after editing `.claude/` or `cursor-overrides/` (also rebuilds `plugins/daedalus-cursor*` and `.cursor-plugin/marketplace.json`).
 
 <details>
 <summary><b>Migrating from the original install</b></summary>
@@ -425,10 +479,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide (layout, rebuild steps
 CLAUDE.md                 Session contract, command table, roles (script installs load it as a rule)
 .claude/                  The source tree: commands, agents (roles), skills (incl. stacks/ packs), rules, hooks, scripts
 cursor-overrides/         Hand-authored Cursor snippets (mcp, hooks, readonly agents, contract rule)
-cursor/.cursor/           Generated Cursor thin layer (scripts/build-cursor.sh; don't edit)
-plugins/                  Generated plugins: daedalus and daedalus-qa (scripts/build-plugin.sh; don't edit)
-.claude-plugin/           Generated marketplace manifest
-install.sh                Script install / uninstall (`--cursor` copies the Cursor layer)
+cursor/.cursor/           Generated Cursor thin layer for script install (scripts/build-cursor.sh; don't edit)
+plugins/                  Generated plugins: Claude (`daedalus`, `daedalus-qa`) and Cursor (`daedalus-cursor`, `daedalus-cursor-qa`)
+.claude-plugin/           Generated Claude Code marketplace manifest
+.cursor-plugin/           Generated Cursor marketplace manifest
+install.sh                Script install / uninstall (`--cursor` copies the Cursor thin layer)
 templates/                workflow-config.example.yml
 overlays/_template/       Overlay format and backup steps (real overlays are gitignored)
 addons/graphify/          Optional /graphify build skill
@@ -441,12 +496,12 @@ docs/                     Plans, validation results, reviews, guides, README ass
 
 </details>
 
-- Change `.claude/`, then run `scripts/build-plugin.sh` and `scripts/build-cursor.sh`, and commit the regenerated `plugins/` and `cursor/.cursor/`. CI fails if either is out of date (`--check`).
+- Change `.claude/`, then run `scripts/build-plugin.sh` and `scripts/build-cursor.sh`, and commit the regenerated `plugins/`, `cursor/.cursor/`, `.claude-plugin/` and `.cursor-plugin/`. CI fails if either build is out of date (`--check`).
 - Before committing, run `scripts/test-all.sh` (every hub check, as CI runs it; `--skip <name>` skips one).
 - Keep `CLAUDE.md`'s command and role tables in step with `.claude/commands/` and `.claude/agents/`.
 - The counts on the README cards (`docs/assets/proof-*.svg`) come from `docs/validation/` and `.claude/skills/stacks/`; update them when those change.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together and why. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately via [SECURITY.md](SECURITY.md).
+Read [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/guides/](docs/guides/README.md) for how the pieces fit together and why. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately via [SECURITY.md](SECURITY.md).
 
 ## License
 

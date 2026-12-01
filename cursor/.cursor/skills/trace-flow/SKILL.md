@@ -17,7 +17,7 @@ disable-model-invocation: true
 
 ## Target
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 **Interpret the arguments as:** a page, route, or user action (for example `opening the sales order page`, or `/sales-orders`). Derive `<slug>` in kebab-case (for example `sales-order-page`). If the user gives a path under `docs/traces/`, update that file. If arguments are empty, ask for the entry point and stop.
 

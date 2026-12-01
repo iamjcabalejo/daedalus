@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.run-state/1",
+  "title": "Run state snapshot (daedalus.run-state/1)",
+  "description": "state.json derived from the journal (P1c §3.2, §3.5). Rebuilt by replaying events.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run_id", "seq", "phase", "tier", "steps", "round", "pending_decision",
+               "last_post_fingerprint", "return_to", "blocked", "out_of_scope_pending", "ac_deferred"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.run-state/1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "seq": {"type": "integer", "minimum": 0},
+    "phase": {
+      "type": "string",
+      "enum": ["planned", "implementing", "testing", "reviewing", "rework", "qa", "verifying",
+              "awaiting_human", "ready", "cancelled"]
+    },
+    "tier": {"type": "string", "enum": ["trivial", "standard", "full", "critical"]},
+    "steps": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/definitions/step"}
+    },
+    "round": {"type": "integer", "minimum": 0},
+    "pending_decision": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["kind", "options", "resume_to", "message"],
+      "properties": {
+        "kind": {"type": "string", "minLength": 1},
+        "options": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "resume_to": {"type": ["string", "null"]},
+        "message": {"type": "string"},
+        "context": {"type": "object", "additionalProperties": true}
+      }
+    },
+    "last_post_fingerprint": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["overall"],
+      "properties": {
+        "overall": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "roots": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "return_to": {"type": ["string", "null"]},
+    "blocked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step_id", "reason"],
+        "properties": {
+          "step_id": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1},
+          "phase": {"type": "string"}
+        }
+      }
+    },
+    "out_of_scope_pending": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step_id", "attempt", "count"],
+        "properties": {
+          "step_id": {"type": "string"},
+          "attempt": {"type": "integer", "minimum": 1},
+          "count": {"type": "integer", "minimum": 0},
+          "checkpoint": {"type": "string"}
+        }
+      }
+    },
+    "ac_deferred": {"type": "array", "items": {"type": "string"}},
+    "layers": {"type": "array", "items": {"type": "string"}},
+    "ui_required": {"type": "boolean"},
+    "evidence_ids": {"type": "array", "items": {"type": "string"}},
+    "invalidated_evidence": {"type": "array", "items": {"type": "string"}},
+    "external_intents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["intent_id", "step_id", "attempt"],
+        "properties": {
+          "intent_id": {"type": "string"},
+          "step_id": {"type": "string"},
+          "attempt": {"type": "integer", "minimum": 1},
+          "outcome": {"type": ["string", "null"]}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step_id", "status", "attempt"],
+      "properties": {
+        "step_id": {"type": "string", "minLength": 1},
+        "status": {
+          "type": "string",
+          "enum": ["pending", "running", "done", "failed", "blocked", "interrupted", "reconciling"]
+        },
+        "attempt": {"type": "integer", "minimum": 0},
+        "role": {"type": ["string", "null"]},
+        "agent_id": {"type": ["string", "null"]},
+        "agent_type": {"type": ["string", "null"]},
+        "round": {"type": "integer", "minimum": 0},
+        "block_reason": {"type": ["string", "null"]},
+        "fail_reason": {"type": ["string", "null"]},
+        "checkpoint": {"type": ["string", "null"]},
+        "handoff": {"type": ["string", "null"]},
+        "evidence_id": {"type": ["string", "null"]},
+        "input_fingerprint": {"type": ["string", "null"]},
+        "write_scope": {"type": "array", "items": {"type": "string"}},
+        "changed_count": {"type": ["integer", "null"]},
+        "out_of_scope_count": {"type": ["integer", "null"]},
+        "opened_at": {"type": ["string", "null"]},
+        "runnable": {"type": "array", "items": {"type": "string"}},
+        "untrusted": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -20,7 +20,7 @@ disable-model-invocation: true
 
 ## Target
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 **Interpret the arguments as:** a plan path or slug (`eng-42-session-pagination` → `docs/plans/eng-42-session-pagination.md`), optionally followed by AC ids to re-run only those (`AC-2 AC-4`). Empty or missing plan → ask for the plan path and stop. `--login [role]` or `--logout` → run **Sign-in modes** and stop.
 

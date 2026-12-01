@@ -17,7 +17,7 @@ disable-model-invocation: true
 
 ## Target
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 **Interpret the arguments as:** `<kind> <name> [details]`, where kind is one of:
 

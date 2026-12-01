@@ -38,7 +38,7 @@ If **get** fails: stop, report the error, and ask once for a valid id. With `tic
 
 ## Ticket id (mandatory)
 
-**Arguments:** `*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*`
+**Arguments:** `*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*`
 
 - One ticket id: a key matching `tickets.key` (for example `ENG-123`), a GitHub issue number or URL, or a UUID.
 - If **empty** or implausible: don't call a tool with a guess. Ask once: _"Provide the ticket id (for example ENG-123 or #42)."_

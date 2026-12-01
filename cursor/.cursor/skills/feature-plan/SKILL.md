@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 ## Feature / plan target
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 **Interpret the arguments as:** a feature name or slug (`user-profile`). The path is `docs/plans/<feature-slug>.md`; a given path is used only if it's under `docs/plans/`. Empty → ask for the feature name.
 

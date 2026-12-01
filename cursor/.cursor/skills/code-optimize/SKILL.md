@@ -10,7 +10,7 @@ Optimize the following code for performance and efficiency.
 
 ## Code to optimize
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 ## Rules to follow
 

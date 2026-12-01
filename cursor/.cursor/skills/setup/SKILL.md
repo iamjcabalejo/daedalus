@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 ## Target
 
-*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*
+*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*
 
 **Interpret the arguments as:**
 - An optional path. The default is the current repo (`git rev-parse --show-toplevel`), or the folder you were started from.

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Script install of the daedalus workflow (plug-and-play Phase 4, AC-12b). Claude Code plugin users don't need this:
-#   /plugin install daedalus --marketplace iamjcabalejo/daedalus
+# Script install of the daedalus workflow (plug-and-play Phase 4, AC-12b).
+# Prefer plugin installs when you can:
+#   Claude Code:  /plugin install daedalus --marketplace iamjcabalejo/daedalus
+#   Cursor:       Customize → import marketplace iamjcabalejo/daedalus, or copy
+#                 plugins/daedalus-cursor → ~/.cursor/plugins/local/daedalus (see README)
 #
 #   ./install.sh --user                     install into ~/.claude (every project)
 #   ./install.sh --project <path>           install into <path>/.claude (one project or workspace)
 #   ./install.sh ... --overlay <dir>        also install a private overlay (see overlays/_template/README.md)
 #   ./install.sh ... --addon graphify       also install the optional /graphify build skill
-#   ./install.sh ... --cursor               also install the generated Cursor layer (cursor/.cursor/)
+#   ./install.sh ... --cursor               also install the generated Cursor thin layer (cursor/.cursor/)
 #   ./install.sh ... --prune-legacy         back up and remove files retired from the original install (restored on uninstall)
 #   ./install.sh ... --dry-run              show what would change and stop (the default when not run in a terminal)
 #   ./install.sh ... --yes                  don't ask for confirmation

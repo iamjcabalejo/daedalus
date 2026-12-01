@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.context/1",
+  "title": "Handoff context manifest (daedalus.context/1) - DRAFT",
+  "description": "DRAFT until P2 writes it (freeze rule, AC-3), from roadmap R-AC-64: each handoff writes <step>.context.json listing sources, reason, role, AC, digest, trust class, required or optional, and estimated tokens.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "step_id", "role", "sources"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.context/1"},
+    "step_id": {"type": "string", "minLength": 1},
+    "role": {"type": "string", "minLength": 1},
+    "ac": {"type": "array", "items": {"type": "string"}},
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason", "required"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "reason": {"type": "string"},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "trust_class": {"type": "string"},
+          "required": {"type": "boolean"},
+          "tokens": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

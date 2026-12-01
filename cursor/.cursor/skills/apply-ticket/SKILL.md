@@ -14,7 +14,7 @@ You are the **apply-ticket** orchestrator. Read **one ticket**, refine it, and w
 
 ## Ticket id (mandatory)
 
-**Arguments:** `*(use the text typed after this command; Cursor skills do not expand `$ARGUMENTS`)*`
+**Arguments:** `*(use the text typed after this command; Cursor skills/commands do not expand `$ARGUMENTS`)*`
 
 - One ticket id: a key matching `tickets.key` (for example `ENG-42`), a GitHub issue number or URL, or a UUID.
 - Empty or implausible: ask once. Don't guess tool calls.
