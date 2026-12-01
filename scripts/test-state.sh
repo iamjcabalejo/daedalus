@@ -93,6 +93,20 @@ class StoreTests(RepoCase):
         # mutating call with token works
         runtime.cmd_admit(self.tmp, "implement:lib", lease=out["lease"])
 
+    def test_U_store_03b_lease_token_cli_safe(self) -> None:
+        # Generated tokens must not start with '-' (argparse would eat `--lease -…`).
+        for _ in range(200):
+            token = state.make_lease()["token"]
+            self.assertFalse(token.startswith("-"), token)
+        # Defense in depth: space-separated `--lease -token` still parses via argv glue.
+        out = self.init_run()
+        run_dir = Path(out["path"])
+        forced = "-CliSafeLeaseToken_abcdefghijklmnopqrst"
+        man = state.load_manifest(run_dir)
+        man["lease"] = state.make_lease(token=forced)
+        state.write_manifest(run_dir, man, heartbeat=False)
+        self.wf("admit", "implement:lib", "--lease", forced)
+
     def test_U_store_04_wrong_token_refused(self) -> None:
         self.init_run()
         with self.assertRaises(runtime.RuntimeErr) as ctx:

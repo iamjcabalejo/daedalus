@@ -78,8 +78,32 @@ def _build(argv: Sequence[str]) -> argparse.ArgumentParser:
     return parser
 
 
+def _glue_value_options(argv: List[str]) -> List[str]:
+    """Rewrite `--opt val` to `--opt=val` when val starts with `-` so argparse keeps it.
+
+    Lease tokens (and a few other freeform values) can begin with `-`; without this,
+    argparse reports `argument --lease: expected one argument`.
+    """
+    value_opts = {
+        "--lease", "--repo", "--run", "--plan", "--reason", "--note", "--output",
+        "--idempotency-key", "--agent-id", "--agent-type", "--tier", "--set",
+        "--descriptor", "--intent", "--role", "--truncate-to",
+    }
+    out: List[str] = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in value_opts and i + 1 < len(argv) and argv[i + 1].startswith("-"):
+            out.append(f"{arg}={argv[i + 1]}")
+            i += 2
+            continue
+        out.append(arg)
+        i += 1
+    return out
+
+
 def main(argv: Optional[List[str]] = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
+    argv = _glue_value_options(list(sys.argv[1:] if argv is None else argv))
     as_json = "--json" in argv
     from lib.wfconfig import ConfigError, UsageError
     from lib.runtime import RuntimeErr

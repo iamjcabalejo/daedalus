@@ -232,10 +232,20 @@ def find_host_pid(start_pid: Optional[int] = None, max_levels: int = 12) -> Opti
     return None
 
 
+def _new_lease_token() -> str:
+    """Return a urlsafe token that argparse accepts after `--lease` (no leading '-')."""
+    # token_urlsafe uses base64url (A-Za-z0-9_-); ~1.5% of draws start with '-', which
+    # argparse then treats as a new flag (`--lease: expected one argument`).
+    while True:
+        token = secrets.token_urlsafe(24)
+        if not token.startswith("-"):
+            return token
+
+
 def make_lease(token: Optional[str] = None, now: Optional[float] = None) -> Dict[str, Any]:
     stamp = _utc_iso(now)
     return {
-        "token": token or secrets.token_urlsafe(24),
+        "token": token or _new_lease_token(),
         "host": socket.gethostname(),
         "host_pid": find_host_pid(),
         "started": stamp,
