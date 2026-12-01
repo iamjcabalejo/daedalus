@@ -18,7 +18,7 @@ The plan is the contract. Build exactly what the plan's tasks for **your layer**
 - `layer` and `roots`: the layer, and the profile root(s) it covers (`roots[].path`).
 - `packs`: the stack packs for those roots, from `.workflow/profile.json`.
 - `commands`: the root's runnable commands (only trusted, not `unsafe`, ones from `config commands`; see below).
-- `ac`: the acceptance criteria this layer implements, verbatim.
+- `ac`: the acceptance criteria this layer implements, verbatim, each with its qualified id `<plan-slug>:AC-n` (the plan file's stem; a rework plan numbers from AC-1 again, so a bare `AC-1` is ambiguous).
 - `contracts`: anything an earlier layer produced that you must use (API shape, schema, event payload).
 - `overlay`: the overlay's rule files, if one is installed.
 
@@ -49,6 +49,10 @@ The plan is the contract. Build exactly what the plan's tasks for **your layer**
 
 ## Handoff (return this)
 
+Refer to every acceptance criterion by the **qualified id** the brief gives (`<plan-slug>:AC-n`), never a bare `AC-n`, in prose and in the JSON block.
+
+Return the notes below, then end the reply with **one fenced `json` block** of kind `daedalus.handoff/1` as the last block. The parent validates it with `artifacts.py extract --kind handoff`; if it's invalid you get one follow-up naming the errors.
+
 ```markdown
 ## Implementer handoff — Layer: <layer> (<packs>)
 - **Files changed:** path — one line on what changed
@@ -59,6 +63,17 @@ The plan is the contract. Build exactly what the plan's tasks for **your layer**
 - **Env and config:** new variables or settings, and where they must be set
 - **Blocked or needs another layer:** …
 ```
+
+```json
+{"schema": "daedalus.handoff/1", "layer": "api", "packs": ["python"], "status": "complete",
+ "files_changed": [{"path": "src/profile.py", "summary": "409 on duplicate"}],
+ "ac_done": ["user-profile:AC-1"], "ac_deferred": [],
+ "ac_covered": [{"ac": "user-profile:AC-1", "tests": ["tests/test_profile.py::test_returns_409"]}],
+ "commands_run": [{"command": "pytest", "status": "pass", "summary": "12 passed"}],
+ "contracts": [], "done": [], "deferred": [], "assumptions": [], "env": [], "blocked": []}
+```
+
+`status` is `complete`, `partial` or `blocked`. `commands_run[].status` is `pass`, `fail`, `blocked` or `skipped`. `contracts`, `done`, `deferred`, `assumptions`, `env` and `blocked` are lists of short strings and may be omitted when empty.
 
 ## Boundaries
 

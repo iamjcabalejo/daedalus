@@ -221,7 +221,7 @@ class SchemaTests(unittest.TestCase):
         where bytecode for the copy's files would show up on any host, and a control proves that can happen."""
         work = scratch("no-bytecode")
         copy, prefix = work / "hub", work / "pyc-prefix"
-        for rel in ("bench/run.py", ".claude/scripts/validate-profile.py"):
+        for rel in ("bench/run.py", ".claude/scripts/validate-profile.py", ".claude/scripts/lib/schema.py"):
             (copy / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(HUB / rel, copy / rel)
         for rel in ("bench/lib", "bench/schema", "bench/selftest/tasks", "bench/selftest/repos"):

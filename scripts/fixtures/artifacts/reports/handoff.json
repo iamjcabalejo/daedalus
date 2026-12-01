@@ -1,0 +1,57 @@
+{
+  "schema": "daedalus.handoff/1",
+  "layer": "lib",
+  "packs": [
+    "python",
+    "ci-cd"
+  ],
+  "status": "partial",
+  "files_changed": [
+    {
+      "path": "lib/a.py",
+      "summary": "new module"
+    },
+    {
+      "path": "lib/b.py",
+      "summary": ""
+    }
+  ],
+  "ac_done": [
+    "demo:AC-1"
+  ],
+  "ac_deferred": [
+    "demo:AC-2"
+  ],
+  "ac_covered": [
+    {
+      "ac": "demo:AC-1",
+      "tests": [
+        "tests/test_a.py::test_ok"
+      ]
+    },
+    {
+      "ac": "demo:AC-2",
+      "tests": []
+    }
+  ],
+  "commands_run": [
+    {
+      "command": "pytest -q",
+      "status": "pass",
+      "summary": "12 passed"
+    },
+    {
+      "command": "ruff check .",
+      "status": "fail"
+    }
+  ],
+  "contracts": [
+    "GET /x -> 200"
+  ],
+  "deferred": [
+    "AC-2 waits for the api layer"
+  ],
+  "env": [
+    "none"
+  ]
+}

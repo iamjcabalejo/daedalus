@@ -8,7 +8,10 @@
 # Checks, in order: detector (test-detector.sh: fetches public matrix repos into $WORKFLOW_MATRIX_CACHE when they
 # aren't cached), probes (test-probes.sh), bench (test-bench.sh), config (test-config.sh), trust (test-trust.sh),
 # shell-syntax (bash -n on every hub shell script), py38-syntax (every .claude/scripts/**/*.py parses as
-# Python 3.8), lint-packs, check-generic, build-plugin (build-plugin.sh --check).
+# Python 3.8), lint-packs, check-generic, build-plugin (build-plugin.sh --check),
+# build-cursor (build-cursor.sh --check), artifacts (test-artifacts.sh), fingerprint (test-fingerprint.sh: the source
+# fingerprint and evidence records), migrate (test-migrate.sh). The git-using checks (artifacts, fingerprint) need a
+# writable temp folder and `git`; run the whole script outside a read-only sandbox.
 set -euo pipefail
 HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$HUB"
@@ -112,6 +115,10 @@ run_inline py38-syntax py38_syntax
 run_check lint-packs scripts/lint-packs.sh
 run_check check-generic scripts/check-generic.sh
 run_check build-plugin scripts/build-plugin.sh --check
+run_check build-cursor scripts/build-cursor.sh --check
+run_check artifacts scripts/test-artifacts.sh
+run_check fingerprint scripts/test-fingerprint.sh
+run_check migrate scripts/test-migrate.sh
 
 echo "Summary:"
 printf '  %s\n' "${summary[@]}"

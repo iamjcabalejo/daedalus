@@ -1,0 +1,15 @@
+JSON-Schema-Test-Suite, vendored for scripts/test-artifacts.sh (S-schema-suite-01).
+
+Repository: https://github.com/json-schema-org/JSON-Schema-Test-Suite
+Commit:     e2a68a15cd490750fd6b95e604e4054d7d978d1f (main at vendoring time, 2026-12-01)
+License:    MIT, Copyright (c) 2012 Julian Berman (see LICENSE next to this file; confirmed at vendoring time)
+
+Layout note: at this commit the suite keeps one file per keyword under validation/tests/ and marks each test
+case's draft range with a `compatibility` property (the older tests/draft7/ folder is gone). The runner keeps the
+cases that are compatible with draft-07 (README pseudocode) and whose schema uses only the validator subset.
+
+Vendored files (unmodified): validation/tests/{type,enum,const,required,properties,additionalProperties,items,
+minItems,maxItems,minLength,pattern,minimum,maximum,ref,boolean_schema}.json
+
+To refresh: fetch the new commit, copy the same files into a new <commit>/ folder with its LICENSE, update this
+file and the SUITE_COMMIT constant in scripts/test-artifacts.sh, and remove the old folder.

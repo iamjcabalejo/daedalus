@@ -58,6 +58,7 @@ MALFORMED_CONFIG = "malformed config override"
 E_TRUST_STORE_UNSAFE = wfconfig.E_TRUST_STORE_UNSAFE
 E_TRUST_STORE_INVALID = wfconfig.E_TRUST_STORE_INVALID
 E_TRUST_SET_CHANGED = "E_TRUST_SET_CHANGED"
+E_TRUST_HOME_REFUSED = "E_TRUST_HOME_REFUSED"
 E_REPO_ID = wfconfig.E_REPO_ID
 
 # Variables that point git at another repository; any of them set means "a repository can be anywhere".
@@ -356,10 +357,11 @@ class TrustStore:
         self.ctx = ctx if ctx is not None else SourceContext()
         top = Path(os.path.realpath(str(repo_top))) if repo_top is not None else None
         self.home_warning: Optional[str] = None
+        self.home_refusal: Optional[Dict[str, str]] = None  # set when DAEDALUS_HOME was refused (AC-16)
         if path is None:
             if top is None:
                 top = top_level(Path.cwd())[0]
-            user, self.home_warning = wfconfig.user_folder(top, self.ctx)
+            user, self.home_warning, self.home_refusal = wfconfig.user_folder_status(top, self.ctx)
             path = user / STORE_FOLDER / STORE_NAME
         self.repo_top = top
         self.path = Path(os.path.abspath(str(path)))
@@ -480,8 +482,20 @@ class TrustStore:
 
     # ----- writes -----
 
+    def _require_writable(self) -> None:
+        """Fail closed (E_TRUST_HOME_REFUSED) before any write when DAEDALUS_HOME was set but refused (AC-16)."""
+        refusal = self.home_refusal
+        if refusal is None:
+            return
+        raise ConfigError(E_TRUST_HOME_REFUSED,
+                          f"{refusal['variable']}={refusal['value']} was refused ({refusal['reason']}); "
+                          "nothing was written to the trust store",
+                          f"set {refusal['variable']} to an absolute path of a folder you own outside every git "
+                          "work tree, or unset it to use the home folder, then rerun /setup")
+
     def record(self, repo: RepoId, commands: Mapping[str, str]) -> None:
         """Trust each `key → digest` in `commands` for `repo`, stamped with the current UTC time."""
+        self._require_writable()
         items = dict(commands)
         for key, digest in items.items():
             if not _valid_key(key) or not isinstance(digest, str) or not _DIGEST_RE.match(digest):
@@ -502,6 +516,7 @@ class TrustStore:
 
     def revoke(self, repo: RepoId, keys: Optional[Iterable[str]] = None) -> int:
         """Remove trust for `keys` (all of the repository's entries when None); return how many were removed."""
+        self._require_writable()
         self.check(repo.root)
         if not os.path.lexists(str(self.path)):
             return 0
@@ -540,6 +555,7 @@ class TrustStore:
         return items
 
     def _mutate(self, change: Callable[[Dict[str, Any]], Tuple[bool, Any]], repo_root: str) -> Any:
+        self._require_writable()
         self.check(repo_root)  # before creating anything: a refused store gets no folder, lock or file
         folder = self.path.parent
         try:

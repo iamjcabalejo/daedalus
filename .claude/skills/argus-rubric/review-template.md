@@ -10,6 +10,21 @@ The header line `## Argus review` below is the default. Use `review.header` from
 - A still-open finding keeps its original id on every later revision.
 - The review marker is `argus-review:<owner/repo>#<N>:<full head sha>`. In `local` mode use `argus-review:<owner/repo>@<branch>:<full head sha>`.
 
+## Saved file and JSON record
+
+The body above is what `/argus` saves to `docs/reviews/<name>.md`. The reviewer's json block (`daedalus.review-findings/1`) is **not** pasted into it: `artifacts.py review-assemble` writes it, with the bundle's scope and fingerprint and the body's digest, to the sibling `docs/reviews/<name>.json` (`daedalus.review/1`). The saved Markdown ends with a Run notes block that links the record (the line is not posted):
+
+```markdown
+<details><summary>Run notes</summary>
+
+Config: domain <value> from <file>; tickets.system <value> from <file>
+Findings JSON: [<name>.json](<name>.json)
+
+</details>
+```
+
+`artifacts.py check` verifies that every finding id and severity in the JSON appears in the body's finding lines and markers, and the reverse.
+
 ## Review with findings
 
 ```markdown

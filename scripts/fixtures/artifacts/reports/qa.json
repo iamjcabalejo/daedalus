@@ -1,0 +1,69 @@
+{
+  "schema": "daedalus.qa/1",
+  "slug": "demo",
+  "run": 2,
+  "plan_ref": {
+    "path": "docs/plans/demo.md",
+    "plan_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "commit": "abc1234",
+  "dirty": true,
+  "source_fingerprint": {
+    "overall": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "roots": {
+      ".": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "ts": "2026-12-01T10:05:09Z",
+  "base_url_kind": "mockup",
+  "auth_mode": "none",
+  "design_reference": "docs/plans/mockups/demo.html",
+  "verdict": "FAIL",
+  "cases": [
+    {
+      "ac": "demo:AC-1",
+      "case": "opens",
+      "route": "/x",
+      "steps": [
+        "Open /x",
+        "Click save"
+      ],
+      "verdict": "PASS",
+      "expected": "it opens",
+      "actual": "it opened",
+      "evidence": [
+        "run-2/AC-1-open.png"
+      ]
+    },
+    {
+      "ac": "demo:AC-2",
+      "case": "saves | twice",
+      "route": "/x",
+      "verdict": "FAIL",
+      "expected": "409 shows",
+      "actual": "nothing <!-- shown -->",
+      "evidence": [
+        "run-2/AC-2.png"
+      ],
+      "note": "console error"
+    }
+  ],
+  "blocked": [
+    {
+      "case": "login",
+      "blocker": "no session",
+      "user_action": "run --login"
+    }
+  ],
+  "mockup_comparison": [
+    {
+      "element": "header (AC-1)",
+      "mockup": "blue",
+      "actual": "blue",
+      "result": "match"
+    }
+  ],
+  "observations": [
+    "AC-2 is ambiguous"
+  ]
+}

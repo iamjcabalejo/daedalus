@@ -1,11 +1,11 @@
 ---
-description: Review a PR (or the current branch before a PR exists) with Argus, in any language or stack. Material findings only, graded critical / important / consider with Fix / Where / Cost, checked against the linked ticket. Stack packs come from the project profile plus the diff, and .workflow/config.yml (or the legacy .argus.yml) configures it. Saves docs/reviews/<repo>-<N>-<sha7>.md; posts to GitHub only with --post.
-argument-hint: <owner/repo#N | PR URL | N> [--sha <commit>] [--compare] [--post] | --local [base-ref]
+description: Review a PR (or the current branch before a PR exists) with Argus, in any language or stack. Material findings only, graded critical / important / consider with Fix / Where / Cost, checked against the linked ticket. Stack packs come from the project profile plus the diff, and .workflow/config.yml (or the legacy .argus.yml) configures it. Saves docs/reviews/<repo>-<N>-<sha7>.md and its .json record; posts to GitHub only with --post.
+argument-hint: <owner/repo#N | PR URL | N> [--sha <commit>] [--compare] [--post] | --local [--working-tree] [base-ref]
 disable-model-invocation: true
 ---
 
 **Scope of this command:** **AGENT (Review)**, read-only. Do not change application code, config, tests or plans.
-- **Files you may create:** `docs/reviews/<repo>-<N>-<sha7>.md` (local mode: `docs/reviews/<repo>-<branch>-<sha7>.md`) in the folder you were started from.
+- **Files you may create:** `docs/reviews/<repo>-<N>-<sha7>.md` and the sibling `.json` record `artifacts.py review-assemble` writes (local mode: `docs/reviews/<repo>-<branch>-<sha7>.md`, and with `--working-tree` `docs/reviews/<repo>-<branch>-<sha7>-wt.md`) in the folder you were started from.
 - **Posting:** you post to GitHub only when the arguments include `--post`. When you do, the review is always a `COMMENT`, never `APPROVE` or `REQUEST_CHANGES`.
 
 ## Rules to follow
@@ -21,7 +21,8 @@ $ARGUMENTS
 **Interpret the arguments as:**
 - `owner/repo#N` or `https://github.com/owner/repo/pull/N` → PR mode.
 - A bare `N` → PR mode in the repo of the current folder (`gh repo view --json nameWithOwner`).
-- `--local [base-ref]` → review the current branch against `base-ref` (default `origin/<default branch>`), before a PR exists.
+- `--local [base-ref]` → review the current branch against `base-ref` (default `origin/<default branch>`), before a PR exists. This is `head` scope: only `merge-base..HEAD` is diffed, and the bundle warns about uncommitted changes.
+- `--local --working-tree [base-ref]` → the same, but diff the merge base against the **working tree**, untracked non-ignored files included (`working-tree` scope). The developer's index is untouched. `/project-manager` uses this form.
 - `--sha <commit>` → review the PR at an earlier commit (calibration).
 - `--compare` → after the review, compare it with the review that the GitHub account in `review.compare_with` (for example, another review bot) posted on the same commit.
 - `--post` → post the review to the PR.
@@ -36,7 +37,7 @@ If the arguments are empty, ask for the PR and stop.
    - Fill the brief's `config` from `values` (`stacks`, `extra_stacks`, `domain`, `ignore`, `house_rules`, `review.*`), and `config.sources` from `sources` (level and path). For Phase C, `provenance` names the file that supplied `domain` and `tickets.system` (its `source`, or "default"). Never create a config file in a product repo.
    - If `<repo>/.workflow/profile.json` exists, note the `packs` of each root that contains a changed file as `profile_packs` in the brief. The reviewer adds packs whose globs match the diff.
    - Keep the resolved `tickets.key`, and with `--compare` the resolved `review.compare_with`, for step 1.
-1. Run `scripts/argus-bundle.sh` from the `.claude/` folder this command was loaded from: `~/.claude/` for a user-level install, otherwise `<workspace root>/.claude/`; in a plugin install, `"${CLAUDE_PLUGIN_ROOT}/scripts/argus-bundle.sh"`. Call it as `"$HOME/.claude/scripts/argus-bundle.sh"` (or the workspace path) from the folder you were started from, with the PR arguments: `<owner/repo> <N> [--sha …] [--workspace <folder you were started from>]`, or `--local [base]`. Keep the `KEY=value` lines it prints.
+1. Run `scripts/argus-bundle.sh` from the `.claude/` folder this command was loaded from: `~/.claude/` for a user-level install, otherwise `<workspace root>/.claude/`; in a plugin install, `"${CLAUDE_PLUGIN_ROOT}/scripts/argus-bundle.sh"`. Call it as `"$HOME/.claude/scripts/argus-bundle.sh"` (or the workspace path) from the folder you were started from, with the PR arguments: `<owner/repo> <N> [--sha …] [--workspace <folder you were started from>]`, or `--local [--working-tree] [base]` (pass `--working-tree` through when the arguments include it). Keep the `KEY=value` lines it prints, including `SCOPE` (`head` or `working-tree`), `FINGERPRINT` and `BUNDLE_JSON`.
    - The script needs `gh` (signed in), `git` and `jq`.
    - Pass `ARGUS_TICKET_RE='<tickets.key>'` in the environment when config sets it.
    - With `--compare`, pass `ARGUS_COMPARE_WITH='<review.compare_with>'` in the environment when config sets it.
@@ -71,7 +72,7 @@ config:
   severity: {overrides: [..], critical_triggers: [..]}
   review: {header: "<header>", max_findings: <n>}
 Load the argus-rubric skill first: SKILL.md, skills/stacks/failure-modes.md, the Review sections of profile_packs plus the packs whose detect globs match the diff, domains/<domain>.md, house rules, review-template.md. Diff-first graphify budget; plain search if no graph.
-Return the review body, then the json block.
+Return the review body, then the json block (`daedalus.review-findings/1`, `schema` field set).
 ```
 
 Never pass `<COMPARE>` or its contents to the reviewer.
@@ -85,8 +86,10 @@ Never pass `<COMPARE>` or its contents to the reviewer.
    - Every finding has `- Fix:` and `- Where:` and is followed by `<!-- argus-finding:… -->`.
    - It ends with the `argus-review` marker.
    - If there are no findings, the clean sentence is present.
-2. **If a rule fails**, send the reviewer one follow-up via SendMessage naming the failures. Accept the second answer whatever it is, and note any remaining issue in the reply.
-3. **Save** the body to `docs/reviews/<repo>-<N>-<sha7>.md`. Create `docs/reviews/` if needed. Put the json block under a `<details><summary>findings.json</summary>` at the end of the file. Before it, add a `<details><summary>Run notes</summary>` block with the line `Config: domain <value> from <file>; tickets.system <value> from <file>` (write "default" when no file set it). Neither block is posted.
+2. **Check the json block.** Write the reviewer's reply to a temporary file and run `python3 -I <artifacts> extract --kind review-findings < <reply>` (`<artifacts>` is `${CLAUDE_PLUGIN_ROOT}/scripts/artifacts.py` in a plugin install, otherwise `scripts/artifacts.py` in the `.claude/` folder this command was loaded from). Exit code 3 prints the errors; a missing block, invalid JSON, a wrong `schema` or a schema error counts as a failure.
+3. **If a body rule or the json block fails**, send the reviewer **one** follow-up via SendMessage (the same agent) that names every failure of both kinds (body rules and json errors) together. Accept the second answer: re-run steps 1-2 on it. If the body rules still fail, note the remaining issue in the reply and continue. If the json block is still invalid, stop with `E_ROLE_OUTPUT_INVALID` and the errors; save nothing.
+4. **Save** the body (without the json block) to `docs/reviews/<repo>-<N>-<sha7>.md` (`-wt` suffix on `--working-tree`). Create `docs/reviews/` if needed. At the end of the file add a `<details><summary>Run notes</summary>` block with the line `Config: domain <value> from <file>; tickets.system <value> from <file>` (write "default" when no file set it) and a link line `Findings JSON: [<name>.json](<name>.json)` (the sibling record, same folder). Neither is posted. The json block itself is not pasted into the Markdown.
+5. **Assemble the record.** Save the json block to a temporary file and run `python3 -I <artifacts> review-assemble --bundle <BUNDLE> --findings <block file> --body docs/reviews/<name>.md [--plan <plan path>]` (pass `--plan` when the ticket context is a plan). It writes `docs/reviews/<name>.json` (`daedalus.review/1`): the bundle's scope and fingerprint, the claim and the body's digest, then checks the body against it. Never copy a digest or fingerprint by hand. `E_REVIEW_DISAGREES` means a finding id or severity differs between the body and the block: send the one follow-up (step 3) if you haven't used it, else stop and show the differences. With `--compare`, Phase D appends to the Markdown, so re-run this step after it (the digest covers the whole file).
 
 ## Phase D — Compare (only with `--compare`)
 
@@ -131,6 +134,6 @@ jq -n --arg sha "$SHA" --rawfile body <saved-body-without-details-or-comparison>
    3. Prior findings: fixed / answered / open counts.
    4. The config line: where `domain` and `tickets.system` came from.
    5. The comparison summary line, if `--compare` was used.
-   6. The saved path, and "posted" or "not posted".
+   6. The scope (`head` or `working-tree`), the saved paths (`.md` and `.json`), and "posted" or "not posted".
 
 When `/project-manager` or a rework plan consumes the result, map **critical** and **important** to **Critical**, and **consider** to **Suggestion**.

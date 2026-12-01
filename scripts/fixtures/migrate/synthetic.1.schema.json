@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.synthetic/1",
+  "title": "Synthetic test kind, major 1 (never shipped)",
+  "description": "Exercises the N-1 reader and migrate_file: /1 records a size, /2 records dimensions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "size"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.synthetic/1"},
+    "name": {"type": "string", "minLength": 1},
+    "size": {"type": "integer", "minimum": 0}
+  }
+}

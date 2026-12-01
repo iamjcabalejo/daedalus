@@ -4,17 +4,38 @@
 #
 # Usage:
 #   argus-bundle.sh <owner/repo> <pr-number> [--sha <commit>] [--workspace <dir>]
-#   argus-bundle.sh --local [<base-ref>]
+#   argus-bundle.sh --local [--working-tree] [<base-ref>]
 #   argus-bundle.sh --cleanup <root-dir>
 #
-# Prints KEY=value lines: ROOT, BUNDLE, CHECKOUT, COMPARE, REPO, N, SHA, SHA7, REVIEW_ID, TICKET_KEYS.
+# --local diffs merge-base..HEAD (scope "head"; uncommitted changes are not reviewed and a warning says so).
+# --local --working-tree diffs the merge base against the working tree, untracked non-ignored files included
+# (scope "working-tree"). It builds the diff through a temporary index (GIT_INDEX_FILE inside the bundle's temp
+# folder): `git read-tree HEAD` then `git add -A` there, so the developer's index, refs and working tree are never
+# touched. `git add -A` does write loose blob objects into the repository's object store; they are unreachable and
+# removed by a normal `git gc`. The source fingerprint is computed before and after the diff and a difference aborts
+# with "tree changed while bundling". Paths under docs/reviews, docs/qa, docs/traces, docs/scans and .workflow/runs
+# are left out of the working-tree diff, as they are from the fingerprint.
+#
+# Prints KEY=value lines: ROOT, BUNDLE, BUNDLE_JSON, CHECKOUT, COMPARE, REPO, N, SHA, SHA7, REVIEW_ID, TICKET_KEYS,
+# SCOPE (head | working-tree) and FINGERPRINT (sha256:…). BUNDLE_JSON (bundle.json) holds repository, branch,
+# head_sha, base_ref, base_sha, merge_base, scope, fingerprint and review_id for `artifacts.py review-assemble`.
 # Environment: ARGUS_TICKET_RE (tickets.key); ARGUS_COMPARE_WITH (review.compare_with), the GitHub login
 # whose review of the PR is saved to COMPARE for /argus --compare.
 set -euo pipefail
 
 die() { echo "argus-bundle: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 not found on PATH"; }
-need git; need jq
+need git; need jq; need python3
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+ARTIFACTS="$HERE/artifacts.py"
+# Files whose changes describe the tree rather than being part of it (roadmap 6.10); same list as lib/fingerprint.py.
+EXCLUDE_PATHSPECS=(':(exclude)docs/reviews' ':(exclude)docs/qa' ':(exclude)docs/traces' ':(exclude)docs/scans' ':(exclude).workflow/runs')
+
+fingerprint_json() { # <repo> [artifacts.py fingerprint args] → {overall, roots, …}; never inherits a temporary index
+  local repo="$1"; shift
+  env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE python3 -I "$ARTIFACTS" fingerprint --repo "$repo" "$@" ||
+    die "cannot fingerprint $repo"
+}
 
 # A GitHub login, optionally an app's "[bot]" account. Checked before any network call.
 if [ -n "${ARGUS_COMPARE_WITH:-}" ] && ! printf '%s' "$ARGUS_COMPARE_WITH" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$'; then
@@ -68,7 +89,14 @@ B="$ROOT/bundle"; C="$ROOT/compare"; mkdir -p "$B" "$C"
 if [ "${1:-}" = "--local" ]; then
   top="$(git rev-parse --show-toplevel 2>/dev/null)" || die "--local must run inside a git repo"
   REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || git -C "$top" remote get-url origin | sed -E 's#(\.git)?$##; s#^.*[:/]([^/]+/[^/]+)$#\1#')"
-  base="${2:-}"
+  WORKTREE=0; base=""; shift
+  for arg in "$@"; do
+    case "$arg" in
+      --working-tree) WORKTREE=1 ;;
+      -*) die "unknown option $arg" ;;
+      *) [ -z "$base" ] || die "more than one base ref ('$base', '$arg')"; base="$arg" ;;
+    esac
+  done
   if [ -z "$base" ]; then
     def="$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || echo main)"
     base="origin/$def"
@@ -76,15 +104,38 @@ if [ "${1:-}" = "--local" ]; then
   git -C "$top" rev-parse --verify -q "$base" >/dev/null || die "base ref '$base' not found"
   SHA="$(git -C "$top" rev-parse HEAD)"; branch="$(git -C "$top" branch --show-current)"
   mb="$(git -C "$top" merge-base "$base" HEAD)"
-  git -C "$top" diff "$mb" HEAD > "$B/diff.patch"
+  BASE_REF="$base"; BASE_SHA="$(git -C "$top" rev-parse "$base^{commit}")"; MERGE_BASE="$mb"
   log="$(git -C "$top" log --format='- %s%n%b' "$mb"..HEAD)"
-  git -C "$top" diff --numstat "$mb" HEAD |
+  if [ "$WORKTREE" = 1 ]; then
+    SCOPE=working-tree
+    fp_before="$(fingerprint_json "$top")"
+    # Temporary index: the developer's index is never read for writing, only HEAD's tree and the working tree are.
+    (
+      export GIT_INDEX_FILE="$ROOT/worktree.index"
+      git -C "$top" read-tree HEAD
+      git -C "$top" add -A -- . "${EXCLUDE_PATHSPECS[@]}"
+      git -C "$top" diff --cached "$mb" -- . "${EXCLUDE_PATHSPECS[@]}" > "$B/diff.patch"
+      git -C "$top" diff --cached --numstat "$mb" -- . "${EXCLUDE_PATHSPECS[@]}" > "$ROOT/numstat.txt"
+    ) || die "cannot build the working-tree diff"
+    rm -f "$ROOT/worktree.index"
+    fp_after="$(fingerprint_json "$top")"
+    [ "$(jq -r .overall <<<"$fp_before")" = "$(jq -r .overall <<<"$fp_after")" ] || die "tree changed while bundling (the fingerprint differs before and after the diff); rerun once nothing is editing the tree"
+    FP_JSON="$fp_after"
+    NUMSTAT="$(cat "$ROOT/numstat.txt")"
+  else
+    SCOPE=head
+    git -C "$top" diff "$mb" HEAD > "$B/diff.patch"
+    NUMSTAT="$(git -C "$top" diff --numstat "$mb" HEAD)"
+    FP_JSON="$(fingerprint_json "$top" --rev HEAD)"
+    [ -z "$(git -C "$top" status --porcelain)" ] || echo "WARNING=uncommitted changes are not reviewed (HEAD only)"
+  fi
+  printf '%s\n' "$NUMSTAT" |
     jq -R -s --arg t "$branch" --arg b "$log" --arg h "$branch" --arg base "$base" --arg sha "$SHA" '
       {title:$t, body:$b, headRefName:$h, baseRefName:$base, headRefOid:$sha,
        files:[split("\n")[] | select(length>0) | split("\t") | {path:.[2], additions:(.[0]|tonumber? // 0), deletions:(.[1]|tonumber? // 0)}]}' > "$B/pr.json"
-  [ -z "$(git -C "$top" status --porcelain)" ] || echo "WARNING=uncommitted changes are not reviewed (HEAD only)"
   echo "none" > "$B/prior.md"; echo "none" > "$B/replies.md"
   N=""; REVIEW_ID="$REPO@$branch:$SHA"; CHECKOUT="$top"; KIND=local; SIB=""
+  [ "$SCOPE" = head ] || REVIEW_ID="$REVIEW_ID+wt-$(jq -r '.overall[7:19]' <<<"$FP_JSON")"
   keys="$(ticket_keys "$branch" "$log")"
 else
   need gh
@@ -144,6 +195,9 @@ else
     fi
   fi
   git -C "$CHECKOUT" diff "$mb" "$SHA" > "$B/diff.patch"
+  SCOPE=head; BASE_REF="$base"; MERGE_BASE="$mb"
+  BASE_SHA="${base_sha:-$(git -C "$CHECKOUT" rev-parse "origin/$base^{commit}" 2>/dev/null || true)}"
+  FP_JSON="$(fingerprint_json "$CHECKOUT" --rev "$SHA")"
   files="$(git -C "$CHECKOUT" diff --numstat "$mb" "$SHA" | jq -R -s '[split("\n")[] | select(length>0) | split("\t") | {path:.[2], additions:(.[0]|tonumber? // 0), deletions:(.[1]|tonumber? // 0)}]')"
   jq --argjson f "$files" --arg sha "$SHA" '.files=$f | .headRefOid=$sha' "$B/pr.json" > "$B/pr.json.tmp" && mv "$B/pr.json.tmp" "$B/pr.json"
 
@@ -179,10 +233,20 @@ right_lines "$B/diff.patch" > "$ROOT/right-lines.txt"
 echo "${keys:-}" > "$B/ticket_keys.txt"
 echo "none" > "$B/ticket.md"
 write_meta "$ROOT/meta.env" "REPO=$REPO" "N=$N" "SHA=$SHA" "CHECKOUT=$CHECKOUT" "CHECKOUT_KIND=$KIND" "SIBLING=$SIB" "REVIEW_ID=$REVIEW_ID"
+FINGERPRINT="$(jq -r .overall <<<"$FP_JSON")"
+# bundle.json: the machine-written facts review-assemble copies into the review record (the model never copies a digest)
+jq -n --arg repo "$REPO" --arg branch "${branch:-}" --arg head "$SHA" --arg bref "${BASE_REF:-}" --arg bsha "${BASE_SHA:-}" \
+  --arg mb "${MERGE_BASE:-}" --arg scope "$SCOPE" --arg rid "$REVIEW_ID" --argjson fp "$FP_JSON" '
+  def nn: if . == "" then null else . end;
+  {repository:$repo, branch:($branch|nn), head_sha:$head, base_ref:($bref|nn), base_sha:($bsha|nn), merge_base:($mb|nn),
+   scope:$scope, review_id:$rid, fingerprint:{overall:$fp.overall, roots:$fp.roots}}' > "$B/bundle.json"
 
 cat <<EOF
 ROOT=$ROOT
 BUNDLE=$B
+BUNDLE_JSON=$B/bundle.json
+SCOPE=$SCOPE
+FINGERPRINT=$FINGERPRINT
 CHECKOUT=$CHECKOUT
 COMPARE=$C/reference.md
 RIGHT_LINES=$ROOT/right-lines.txt

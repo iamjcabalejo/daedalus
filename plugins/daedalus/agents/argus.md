@@ -38,7 +38,7 @@ The skill lives in `skills/argus-rubric/` of the `.claude/` folder this agent wa
 ## Input (from the command)
 
 - `mode`: `pr`, `local` or `scan`.
-- `bundle`: a folder with `pr.json`, `diff.patch`, `ticket.md`, `prior.md` and `replies.md` (scan mode: `scope.txt`).
+- `bundle`: a folder with `pr.json`, `diff.patch`, `ticket.md`, `prior.md`, `replies.md` and `bundle.json` (scope and fingerprint; the command reads it, not you) (scan mode: `scope.txt`).
 - `checkout`: the repo at the head SHA.
 - `review_id` and `sha7`.
 - `config`: the resolved settings (stacks, extra_stacks, domain, ignore, house_rules, severity overrides and critical triggers, review header, max_findings).
@@ -67,10 +67,11 @@ Return only the finished artifact as Markdown:
 - **pr / local:** the review body.
 - **scan:** the scan report.
 
-After it, add a fenced `json` block:
+After it, add **one fenced `json` block** of kind `daedalus.review-findings/1` (with `schema` set) as the last block. The parent validates it with `artifacts.py extract --kind review-findings`; a missing or invalid block, or a body whose finding lines and `<!-- argus-finding:… -->` markers differ from the block's ids and severities, gets one follow-up naming every problem.
+
 
 ```json
-{"stacks": ["python", "serverless-queues"], "uncovered": ["src/lib/rules.ex"], "domain": "none",
+{"schema": "daedalus.review-findings/1", "stacks": ["python", "serverless-queues"], "uncovered": ["src/lib/rules.ex"], "domain": "none",
  "ac": {"met": 5, "not_met": 2, "not_visible": 1},
  "findings": [{"id": "c240f44-1", "severity": "important", "category": "correctness", "family": "FM-09", "title": "...", "path": "src/x.py", "line": 993, "new": true}],
  "not_reviewed": ["tests/unit/big_test.py"],
@@ -79,6 +80,7 @@ After it, add a fenced `json` block:
 
 | Field | Meaning |
 |---|---|
+| `schema` | Always `daedalus.review-findings/1` |
 | `stacks` | Packs loaded |
 | `uncovered` | Changed files that no pack matched |
 | `family` | The FM id behind each finding |

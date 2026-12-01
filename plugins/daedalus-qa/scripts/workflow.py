@@ -11,7 +11,7 @@ Usage:
   workflow.py trust revoke [--root R --name N [--channel profile|config]] [--json]
 
 Exit codes: 0 ok, 2 usage, 3 configuration or trust-store error (E_TRUST_STORE_UNSAFE, E_TRUST_STORE_INVALID,
-E_TRUST_SET_CHANGED, E_REPO_ID). Errors print {code, message, fix} on stderr, and with
+E_TRUST_SET_CHANGED, E_TRUST_HOME_REFUSED, E_REPO_ID). Errors print {code, message, fix} on stderr, and with
 --json also as {"error": {...}} on stdout. Run it as `python3 -I workflow.py ...`: only this file's own
 folder is put on sys.path, never the current folder (PF-2).
 

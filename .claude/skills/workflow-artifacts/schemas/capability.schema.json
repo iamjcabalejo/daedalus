@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.capability/1",
+  "title": "Role capability contract (daedalus.capability/1) - DRAFT",
+  "description": "DRAFT until P2 writes the contracts (freeze rule, AC-3), from roadmap §6.6: one contract per role, naming what it may write, run and call, and how each limit is enforced per host.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "role", "fs", "commands", "tools", "outputs"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.capability/1"},
+    "role": {"type": "string", "minLength": 1},
+    "fs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read", "write"],
+      "properties": {
+        "read": {"type": "array", "items": {"type": "string"}},
+        "write": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "commands": {"type": "array", "items": {"type": "string"}},
+    "tools": {"type": "array", "items": {"type": "string"}},
+    "integrations": {"type": "array", "items": {"type": "string"}},
+    "network": {"type": "string"},
+    "delegation": {"type": "array", "items": {"type": "string"}},
+    "runtime_state": {"type": "string"},
+    "evidence": {"type": "string"},
+    "policy_config": {"type": "string"},
+    "outputs": {"type": "array", "items": {"type": "string"}},
+    "enforceable": {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": {"type": "string"}}}
+  }
+}

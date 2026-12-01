@@ -8,7 +8,7 @@ You are the **apply-ticket** orchestrator. Read **one ticket**, refine it, and w
 
 **Default scope:** read the ticket → ASK if blocked → **PLAN only** → hand off.
 
-**Forbidden:** any write to the ticket system. **Allowed:** `docs/plans/*.md` and `docs/plans/mockups/*.html` (and Code/Review only when the user opts in).
+**Forbidden:** any write to the ticket system. **Allowed:** `docs/plans/*.md`, their sibling `docs/plans/*.json` (written by `artifacts.py sync`) and `docs/plans/mockups/*.html` (and Code/Review only when the user opts in).
 
 ## Ticket id (mandatory)
 
@@ -46,9 +46,10 @@ If blocking information is missing: 3–6 questions or options, an optional draf
 
 1. **Slug:** lowercase and hyphenated, prefixed with the ticket key when helpful → `docs/plans/<feature-slug>.md`.
 2. **Profile:** read `.workflow/profile.json` (or `detect-stack.py --stdout --root <repo>` if missing), and the Build and Test sections of the packs for the affected roots.
-3. **Write the plan** in the layout of `${CLAUDE_PLUGIN_ROOT}/commands/feature-plan.md` and the `feature-planning` skill: one `### Layer: <layer> (<packs>)` block per affected layer, plus every required section. Put `Ticket: <KEY> — <title> — <link>` in the metadata.
+3. **Write the plan** in the layout of `${CLAUDE_PLUGIN_ROOT}/commands/feature-plan.md` and the `feature-planning` skill: one `### Layer: <layer> (<packs>)` block per affected layer, plus every required section, with the contract sections in **fences** (`workflow`, `ac`, one `tasks` per layer, `files`, `manual_qa`; grammar in the skill, `Tier: trivial` refused until P3). Put `Ticket: <KEY> — <title> — <link>` in the metadata.
 4. **UI mockup:** when a ui block changes what users see and the ticket has no design source, apply `${CLAUDE_PLUGIN_ROOT}/skills/ui-mockup/SKILL.md` → `docs/plans/mockups/<feature-slug>.html`.
-5. **Gate:** another agent can implement it without guessing.
+5. **JSON and check:** run `python3 -I <artifacts> sync docs/plans/<feature-slug>.md --from md`, then `python3 -I <artifacts> check docs/plans/<feature-slug>.md` (`<artifacts>` is `${CLAUDE_PLUGIN_ROOT}/scripts/artifacts.py` in a plugin install, otherwise `scripts/artifacts.py` in the `.claude/` folder this command was loaded from). It must exit 0; otherwise fix the named section, sync and check again.
+6. **Gate:** another agent can implement it without guessing, and `check` passed.
 
 ## Default exit (mandatory)
 
@@ -56,7 +57,7 @@ After the plan is written and the gate passes:
 
 1. **Stop.** Don't spawn Code or Review roles.
 2. Tell the user: run `/project-manager docs/plans/<feature-slug>.md` after `/clear` for Code → Review → Manual QA.
-3. Summarize: ticket key, plan path, AC count, layers in scope, and the design source or mockup path (ask the user to open the mockup before Code).
+3. Summarize: ticket key, plan path (and its `.json`), AC count, layers in scope, and the design source or mockup path (ask the user to open the mockup before Code).
 
 **In-chat Code (opt-in only):** continue to Code and Review in this conversation only if the user explicitly says so ("continue here", "implement now"). Then follow `${CLAUDE_PLUGIN_ROOT}/commands/project-manager.md`, passing the plan path and layer blocks, not ticket dumps.
 

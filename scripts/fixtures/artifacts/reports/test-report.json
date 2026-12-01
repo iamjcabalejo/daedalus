@@ -1,0 +1,58 @@
+{
+  "schema": "daedalus.test-report/1",
+  "verdict": "fail",
+  "roots": [
+    {
+      "path": ".",
+      "commands": [
+        {
+          "name": "test",
+          "status": "fail",
+          "exit": 1,
+          "summary": "1 failed | 11 passed"
+        },
+        {
+          "name": "lint",
+          "status": "pass",
+          "exit": 0
+        },
+        {
+          "name": "typecheck",
+          "status": "skipped",
+          "exit": null
+        }
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "id": "tests/test_a.py::test_x",
+      "command": "test",
+      "pre_existing": false,
+      "evidence": null
+    },
+    {
+      "id": "tests/test_old.py::test_y",
+      "command": "test",
+      "pre_existing": true,
+      "evidence": "fails on main"
+    }
+  ],
+  "ac_coverage": [
+    {
+      "ac": "demo:AC-1",
+      "tests": [
+        "tests/test_a.py::test_ok"
+      ],
+      "status": "covered"
+    },
+    {
+      "ac": "demo:AC-2",
+      "tests": [],
+      "status": "uncovered"
+    }
+  ],
+  "tests_written": [
+    "tests/test_a.py"
+  ]
+}

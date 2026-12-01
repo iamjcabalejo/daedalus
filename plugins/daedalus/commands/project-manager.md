@@ -33,7 +33,7 @@ Spawn `implementer` (Agent tool) once per affected layer, sequentially. Brief ea
 - **Mode:** AGENT (Code).
 - `plan` path and that layer's block only (not the whole plan, not ticket dumps); `layer`; `roots` (paths); `packs`;
 - `commands`: the roots' records from `config commands` with `trusted: true` and `unsafe: false`, with their exact `cmd`. Leave every other command out of the brief and list it for the user (ask, or run `/setup`);
-- `ac` (verbatim, the ones this layer implements); `contracts` from earlier layers' handoffs; `overlay` rule files if one is installed;
+- `ac` (verbatim, the ones this layer implements, each as a qualified id `<plan-slug>:AC-n` where `<plan-slug>` is the plan file's stem); `contracts` from earlier layers' handoffs; `overlay` rule files if one is installed;
 - **Graph line:** "plan-first; query only for gaps or blast radius" when the project has a graph, otherwise "no graph; use plain search";
 - for the ui layer, the **Design reference** (mockup path or link): "match it for layout, copy and states; the AC win on conflict".
 
@@ -47,7 +47,7 @@ After all implementers, spawn `test-runner` with the plan path, the AC, the touc
 
 ## Phase B: Review — AGENT (Review)
 
-Run `/argus --local` against the working tree (`${CLAUDE_PLUGIN_ROOT}/commands/argus.md`, local mode, Phases A–C and F): build the bundle, spawn `argus` (read-only) with the resolved config and the profile packs, validate the body, and save it to `docs/reviews/<repo>-<branch>-<sha7>.md`. Pass the plan path as the ticket context so Argus checks the AC.
+Run `/argus --local --working-tree` against the working tree (`${CLAUDE_PLUGIN_ROOT}/commands/argus.md`, local mode, Phases A–C and F): build the bundle with `--working-tree` (so uncommitted and untracked files are in the diff, scope `working-tree`), spawn `argus` (read-only) with the resolved config and the profile packs, validate the body and its json block, and save it to `docs/reviews/<repo>-<branch>-<sha7>-wt.md` with its `.json` record. Pass the plan path as the ticket context so Argus checks the AC.
 
 **Severity mapping:** critical and important → **Critical**; consider → **Suggestion**.
 

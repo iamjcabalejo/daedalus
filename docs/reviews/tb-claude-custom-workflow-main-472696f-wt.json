@@ -1,0 +1,57 @@
+{
+  "schema": "daedalus.review/1",
+  "review_id": "iamjcabalejo/daedalus@main:472696ff36317883a2c736f0f3e6420aa80ef86b+wt-99b463eb7b2a",
+  "repo": "iamjcabalejo/daedalus",
+  "branch": "main",
+  "head_sha": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "base_ref": "origin/main",
+  "base_sha": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "merge_base": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "scope": "working-tree",
+  "source_fingerprint": {
+    "overall": "sha256:99b463eb7b2ab8e7cccd0070cc32b9da49d0f2afe5fe3fa149510d38d64a6e4f",
+    "roots": {
+      ".": "sha256:99b463eb7b2ab8e7cccd0070cc32b9da49d0f2afe5fe3fa149510d38d64a6e4f"
+    }
+  },
+  "claim": {
+    "schema": "daedalus.review-findings/1",
+    "stacks": [
+      "python",
+      "ci-cd"
+    ],
+    "uncovered": [
+      ".claude/scripts/argus-bundle.sh",
+      "scripts/test-artifacts.sh",
+      "scripts/test-fingerprint.sh",
+      "scripts/test-migrate.sh",
+      "scripts/build-plugin.sh",
+      "scripts/test-all.sh"
+    ],
+    "domain": "ticketboat (pack file missing)",
+    "ac": {
+      "met": 15,
+      "not_met": 0,
+      "not_visible": 1
+    },
+    "findings": [],
+    "not_reviewed": [
+      "scripts/fixtures/jsonschema-suite/** (fixture bodies)",
+      ".cursor/**",
+      "cursor/**",
+      "cursor-overrides/**",
+      "docs/plans/pack-suggestions.md",
+      "scripts/build-cursor.sh",
+      "full 32409-line patch line-by-line"
+    ],
+    "pack_suggestions": [
+      {
+        "stack": "bash",
+        "family": "FM-09",
+        "signal": "argus-bundle.sh temporary GIT_INDEX_FILE + git add -A for working-tree diffs without touching the developer index"
+      }
+    ]
+  },
+  "body_path": "docs/reviews/tb-claude-custom-workflow-main-472696f-wt.md",
+  "body_sha256": "sha256:f941b986319603f18015a0c0f5d6a46a84845146ebd360160c3f51f369cc5a80"
+}

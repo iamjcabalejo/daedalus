@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.synthetic/3",
+  "title": "Synthetic test kind, major 3 (never shipped)",
+  "description": "Makes /1 older than N-1 for the refusal tests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "dimensions"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.synthetic/3"},
+    "name": {"type": "string", "minLength": 1},
+    "dimensions": {"type": "object"}
+  }
+}

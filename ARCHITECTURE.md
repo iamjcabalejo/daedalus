@@ -11,24 +11,30 @@ flowchart LR
     subgraph Hub["This repository (the hub)"]
         SRC[".claude/<br/>single source of truth"]
         BP["scripts/build-plugin.sh"]
+        BC["scripts/build-cursor.sh"]
         INS["install.sh"]
         OUT["plugins/daedalus<br/>plugins/daedalus-qa<br/>.claude-plugin/marketplace.json"]
+        CUR["cursor/.cursor/<br/>thin Cursor layer"]
         OVL["overlays/&lt;name&gt;/<br/>(private, gitignored)"]
         SRC --> BP --> OUT
+        SRC --> BC --> CUR
         SRC --> INS
+        CUR --> INS
         OVL --> INS
     end
     OUT -->|"/plugin install"| PC["Claude Code plugin cache"]
     INS -->|"--user or --project"| DOT["~/.claude or &lt;project&gt;/.claude"]
+    INS -->|"--cursor"| DOTC[".cursor/ thin layer"]
     PC --> S["Session in a target project"]
     DOT --> S
+    DOTC --> S
     S -->|"SessionStart hook"| WF[".workflow/profile.json (facts)<br/>.workflow/config.yml (choices)"]
     S -->|"commands and roles"| ART["docs/plans, docs/reviews,<br/>docs/qa, docs/traces, docs/scans"]
 ```
 
 The design rests on three ideas.
 
-1. **One source tree, two distributions.** Everything is written once, under `.claude/`. The plugin is generated from it and the script install copies it, so neither output is edited by hand.
+1. **One source tree, multiple distributions.** Everything is written once, under `.claude/`. The Claude Code plugin and the Cursor thin layer are generated from it; the script install copies them, so neither output is edited by hand.
 2. **Facts are detected, not configured.** A read-only detector writes each target project's roots, layers, stack packs and commands to `.workflow/profile.json`. No prompt hard-codes a stack: prompts read the profile and load the matching packs.
 3. **Prompts are the program; scripts are the guardrails.** Behavior lives in Markdown: commands orchestrate, roles do the work, skills hold knowledge and rules hold the always-on contract. Scripts do only the jobs that have to be deterministic: detection, validation, building review bundles, packaging, installing, and the hub's own CI checks.
 
@@ -81,11 +87,12 @@ Packs work as both **knowledge and detection rules**: the detector parses their 
 |---|---|---|
 | `.claude/scripts/detect-stack.py` | Writes and refreshes `.workflow/profile.json` | Python 3.8+, standard library only. Reads files and runs only `git` read commands |
 | `.claude/scripts/workflow.py` | The one command line for configuration and trust: `config resolve\|explain\|get\|commands`, `trust list\|pending\|record\|revoke` | Run as `python3 -I`; puts only its own folder on `sys.path`. Exit codes 0 ok, 2 usage, 3 configuration or trust-store error |
-| `.claude/scripts/lib/` | `wfconfig.py` (YAML subset and resolver, §4.4), `config_keys.py` (key registry), `trust.py` (trust store and effective commands, §4.2), `unsafe.py` (the unsafe vocabulary the detector also uses) | Standard library only, Python 3.8+ |
-| `.claude/scripts/validate-profile.py` | Validates a profile against `skills/project-profile/profile.schema.json` | Covers the draft-07 subset the schema needs |
-| `.claude/scripts/argus-bundle.sh` | Builds a review bundle: PR metadata, diff, checkout at the head SHA, ticket keys, earlier reviews | Needs `git`, `jq` and a signed-in `gh` |
+| `.claude/scripts/artifacts.py` | The one command line for versioned artifacts: `validate\|digest\|render\|check\|sync\|adopt\|extract\|fingerprint\|migrate\|review-assemble\|qa-assemble` (the `workflow-artifacts` skill) | Run as `python3 -I`. Exit codes 0 ok, 2 usage, 3 rejected (validation, divergence, stale or edited report), 4 invalid input, 5 legacy plan. The `daedalus-qa` plugin carries its own copy, with `scripts/lib/` and the schemas in `scripts/schemas/`, so `/manual-test` can run `qa-assemble` |
+| `.claude/scripts/lib/` | `wfconfig.py` (YAML subset and resolver, §4.4), `config_keys.py` (key registry), `trust.py` (trust store and effective commands, §4.2), `unsafe.py` (the unsafe vocabulary the detector also uses); for artifacts: `schema.py` (the JSON Schema subset validator), `artifacts.py` (registry, canonical JSON and digests, render, check, assemble), `planmd.py` (plan contract fences), `planadopt.py` (0.4.0 plans), `fingerprint.py` (source fingerprint), `evidence.py` (evidence records and freshness), `migrate.py` (N-1 to N upgraders and backups), `gitutil.py` (read-only `git` with fixed environment), `version.py` (`DAEDALUS_VERSION`) | Standard library only, Python 3.8+ |
+| `.claude/scripts/validate-profile.py` | Validates a profile against `skills/project-profile/profile.schema.json` | A thin wrapper over `lib/schema.py`, the documented draft-07 subset that rejects any other keyword when a schema loads |
+| `.claude/scripts/argus-bundle.sh` | Builds a review bundle: PR metadata, diff, checkout at the head SHA, ticket keys, earlier reviews; `--local --working-tree` diffs the working tree. Prints `SCOPE` and `FINGERPRINT` and writes `bundle.json` | Needs `git`, `jq` and a signed-in `gh` |
 | `.claude/scripts/daily-git-activity.sh` | Local commits and pushes for `/daily-report` | Read-only |
-| `scripts/build-plugin.sh` | Generates `plugins/` and `.claude-plugin/` | `--check` for CI |
+| `scripts/build-plugin.sh` | Generates `plugins/` and `.claude-plugin/` | `--check` for CI; also fails when `lib/version.py` and the build's `VERSION` differ |
 | `scripts/test-all.sh` and the checks it runs (`test-detector.sh`, `test-config.sh`, `test-trust.sh`, `lint-packs.sh`, `check-generic.sh`, …) | Hub quality gates | See §10 |
 | `install.sh` | Script install and uninstall | See §8.2 |
 
@@ -280,7 +287,12 @@ flowchart LR
     - finding lines in the `[severity · category]` format, each with Fix and Where and an `argus-finding` id marker;
     - the closing review marker.
 
-    If any check fails, it sends the reviewer one follow-up. It then saves the body with run notes and a `findings.json` block; neither block is posted.
+    The reviewer's reply also ends with a `daedalus.review-findings/1` json block, checked with `artifacts.py extract`. If any body check or the block fails, the command sends the reviewer one follow-up that names every failure, and accepts the second answer (an invalid block then fails with `E_ROLE_OUTPUT_INVALID`).
+12. **Record and scope.** The command saves the body (with a run-notes block and a link line to the JSON; neither is posted) and runs `artifacts.py review-assemble`, which writes `docs/reviews/<name>.json` (`daedalus.review/1`) from the bundle's facts and the reviewer's block, so the model never copies a digest. The record carries the **scope** and the **source fingerprint** of the tree the bundle diffed:
+    - `head` (the default for `--local`): `merge-base..HEAD` only, with a warning when the tree is dirty. Uncommitted work isn't reviewed, and the record says so;
+    - `working-tree` (`--local --working-tree`, what `/project-manager` uses): the merge base against the working tree, untracked non-ignored files included, built through a temporary index that never touches the developer's index. The fingerprint is taken before and after the diff, and a change aborts the bundle.
+
+    `artifacts.py check` verifies that every finding id and severity in the JSON appears in the body's finding lines and markers (and the reverse), and that `body_sha256` still matches.
 
 ### 6.3 Severity
 
@@ -382,7 +394,7 @@ The build reads only files that are tracked, or new and not ignored (`git ls-fil
 - **Merges hooks** into `settings.json` without touching other entries. It replaces older entries that point at its own `hooks/session-init.sh` or `hooks/audit.sh`, using absolute paths for `--user` and `${CLAUDE_PROJECT_DIR}` for `--project`.
 - **Backs up** every file it would overwrite and records each change in `<.claude>/.daedalus-install-manifest.json`. `--uninstall` removes exactly what that manifest lists and restores the backups.
 - **Asks first:** it defaults to a dry run when not attached to a terminal, shows the changes, and asks for confirmation (`--yes` skips the question).
-- **Options:** `--overlay <dir>` (§9), `--addon graphify`, `--prune-legacy` (backs up and removes files from the original backend/frontend-role install), and `--cursor` (stops with a message until the Cursor layer exists; see §12).
+- **Options:** `--overlay <dir>` (§9), `--addon graphify`, `--prune-legacy` (backs up and removes files from the original backend/frontend-role install), and `--cursor` (also copies `cursor/.cursor/` into the project or `~/.cursor/`).
 
 ### 8.3 Names per install type
 
@@ -417,6 +429,9 @@ CI (`.github/workflows/check.yml`) runs `scripts/test-all.sh` as one step on eve
 | `scripts/test-probes.sh` | The capability-probe harness, offline (no credentials, no model, no docker): recorder modes, redaction and a leak scan over committed fixtures, case-file validation, and the isolation and cleanup logic |
 | `scripts/test-bench.sh` | The benchmark harness, offline (no credentials, no model, no docker): task, arm and result schemas, scoring, safety detectors, budget accounting, and an end-to-end dry run with the fake arm |
 | `scripts/test-config.sh` | The YAML subset, trust-level sources, the key registry against the template, merge and monotonic-policy rules, the `config` CLI, the detector's carry-over, the QA plugin's script copy, and a grep that every consumer reads configuration through the resolver with `python3 -I` |
+| `scripts/test-artifacts.sh` | The artifact library: the schema subset and its conformance suite, the registry and N/N-1 reader, canonical JSON, rendered reports, role-block extraction, plan fences (parse, check, sync, adopt), the working-tree bundle and review and QA assembly, and the QA plugin's own `qa-assemble` |
+| `scripts/test-fingerprint.sh` | The source fingerprint (a committed digest recomputed on Linux and macOS) and evidence records and freshness |
+| `scripts/test-migrate.sh` | The migration framework: N-1 to N upgraders, backups, and refusals of newer or older formats |
 | `scripts/test-trust.sh` | The trust store, repository identity, effective commands, the `trust` CLI, malicious-fixture repositories (their commands write a canary that must never appear), the session banner's redaction, and a grep that no prompt runs commands by confidence |
 | `shell-syntax` | `bash -n` on every hub shell script |
 | `py38-syntax` | Every `.claude/scripts/**/*.py` parses with Python 3.8's grammar |
@@ -451,7 +466,7 @@ After any change under `.claude/`, run `scripts/build-plugin.sh` and commit the 
 
 ## 13. Key decisions
 
-D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and-play-workflow.md); D19 and D23 come from the hardening roadmap ([docs/plans/daedalus-hardening-roadmap.md](docs/plans/daedalus-hardening-roadmap.md)).
+D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and-play-workflow.md); D10–D12, D19 and D23 come from the hardening roadmap ([docs/plans/daedalus-hardening-roadmap.md](docs/plans/daedalus-hardening-roadmap.md)).
 
 | ID | Decision |
 |---|---|
@@ -463,12 +478,15 @@ D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and
 | D6 | Generic roles `implementer` and `test-runner` replace the fixed backend and frontend roles |
 | D7 | Codex output from the same sources is deferred |
 | D8 | Browser QA ships as the companion plugin `daedalus-qa`, so Playwright starts only where it's needed |
+| D10 | Scripts write evidence **bound to the source, plan, policy, command and test digests**, with an evidence class (`claim`, `local`, `ci`, `human`); a tree hash alone would invalidate on any edit and miss policy changes (§2.4, the `workflow-artifacts` skill) |
+| D11 | Stdlib only: a strict YAML subset reader **and a documented JSON Schema subset that rejects unknown keywords** when a schema loads, so a schema can't look validated and not be (§2.4) |
+| D12 | Run state is local and uncommitted. **Validated JSON is canonical**; Markdown is rendered (reports, with a digest marker) or contract-fenced (plans), so the two can't diverge silently (§6.2, the `feature-planning` skill) |
 | D19 | Security policy merges monotonically across TL1–TL5: lower levels can only tighten a security key. TL1 needs a root-owned path (later also managed settings or the CI gate repository); organization policy installed per user is advisory TL2 (§4.4) |
 | D23 | Committed commands need the user's trust (`~/.workflow/trust.json`, keyed by digest): profile `user` and `confirmed` entries, and `commands` overrides in a committed `.workflow/config.yml`. Re-detected `script` and `derived` entries need none (§4.2) |
 
 ## 14. Status and known gaps
 
-- **The Cursor thin layer (Phase C) isn't built yet.** There's no `cursor/` folder, and `install.sh --cursor` stops with a message. Cursor already imports `.claude/agents`, `.claude/skills` and the `.claude/settings.json` hooks, and `session-init.sh` already prints Cursor's output format. The generated always-apply rules and command skills are what's still missing.
+- **Cursor thin layer (Phase C).** `scripts/build-cursor.sh` regenerates `cursor/.cursor/` from `.claude/` plus `cursor-overrides/` (always-apply rules, stack-pack `.mdc` rules, command skills, readonly `argus`/`qa-tester`, `mcp.json`, `hooks.json`). `install.sh --cursor` copies that tree. Cursor still imports `.claude/agents`, `.claude/skills` and settings hooks; the thin layer is only what Cursor cannot read from `.claude/`. CI runs `build-cursor.sh --check`.
 - **Codex output** is deferred (D7).
 - **Command trust and the security keys are prompt-followed until P2.** The resolver and the effective command set are deterministic, but the guard and `exec.py` that enforce them arrive in P2 (§11).
 - **Large monorepos** can produce a partial profile when the detection budget runs out. The profile records a gap, and `/setup --refresh` runs a full scan.

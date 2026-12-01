@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.review-findings/1",
+  "title": "Argus findings block (daedalus.review-findings/1)",
+  "description": "The json block `argus` returns after its Markdown (the fields of the former findings.json, plus `schema`; plan §3.3). A claim: artifacts.py review-assemble embeds it in daedalus.review/1 with the bundle's facts. `fp` is reserved for P2's convergence fingerprint (roadmap §6.9).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "stacks", "findings"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.review-findings/1"},
+    "stacks": {"type": "array", "items": {"type": "string"}},
+    "uncovered": {"type": "array", "items": {"type": "string"}},
+    "domain": {"type": "string"},
+    "ac": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["met", "not_met", "not_visible"],
+      "properties": {
+        "met": {"type": "integer", "minimum": 0},
+        "not_met": {"type": "integer", "minimum": 0},
+        "not_visible": {"type": "integer", "minimum": 0}
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "category", "title"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "severity": {"type": "string", "enum": ["critical", "important", "consider"]},
+          "category": {"type": "string", "minLength": 1},
+          "family": {"type": "string"},
+          "title": {"type": "string", "minLength": 1},
+          "path": {"type": ["string", "null"]},
+          "line": {"type": ["integer", "null"], "minimum": 0},
+          "new": {"type": "boolean"},
+          "fp": {"type": "string"}
+        }
+      }
+    },
+    "not_reviewed": {"type": "array", "items": {"type": "string"}},
+    "pack_suggestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stack", "family", "signal"],
+        "properties": {
+          "stack": {"type": "string"},
+          "family": {"type": "string"},
+          "signal": {"type": "string"}
+        }
+      }
+    }
+  }
+}

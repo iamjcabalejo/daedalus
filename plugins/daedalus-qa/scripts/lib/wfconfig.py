@@ -738,15 +738,26 @@ def daedalus_home_problem(raw: str, repo_top: Path, ctx: SourceContext) -> Optio
     return None
 
 
-def user_folder(repo_top: Path, ctx: SourceContext) -> Tuple[Path, Optional[str]]:
-    """The TL2 user folder and, when DAEDALUS_HOME was refused, the warning to report."""
+def user_folder_status(repo_top: Path, ctx: SourceContext) -> Tuple[Path, Optional[str], Optional[Dict[str, str]]]:
+    """(the TL2 user folder, the warning to report, the refusal as data) for a possibly refused DAEDALUS_HOME.
+
+    The refusal is `{variable, value, reason}` when DAEDALUS_HOME is set and refused, else None. Reads keep the
+    home-folder fallback and the warning; writes under the user folder must fail closed on a refusal (AC-16, PF-8).
+    """
     raw = ctx.environ.get("DAEDALUS_HOME", "")
     if not raw:
-        return ctx.passwd_home, None
+        return ctx.passwd_home, None, None
     problem = daedalus_home_problem(raw, repo_top, ctx)
     if problem is None:
-        return Path(os.path.realpath(raw)), None
-    return ctx.passwd_home, f"DAEDALUS_HOME={raw} ignored ({problem}); using the home folder {ctx.passwd_home}"
+        return Path(os.path.realpath(raw)), None, None
+    warning = f"DAEDALUS_HOME={raw} ignored ({problem}); using the home folder {ctx.passwd_home}"
+    return ctx.passwd_home, warning, {"variable": "DAEDALUS_HOME", "value": raw, "reason": problem}
+
+
+def user_folder(repo_top: Path, ctx: SourceContext) -> Tuple[Path, Optional[str]]:
+    """The TL2 user folder and, when DAEDALUS_HOME was refused, the warning to report."""
+    folder, warning, _refusal = user_folder_status(repo_top, ctx)
+    return folder, warning
 
 
 class Source:

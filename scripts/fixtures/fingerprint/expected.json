@@ -1,0 +1,13 @@
+{
+  "fixture": "scripts/fixtures/fingerprint/tree",
+  "roots_asked": [
+    ".",
+    "src"
+  ],
+  "files": 28,
+  "overall": "sha256:3267c72fa5a10c0538d60b1ff5fc39032e50cb50a04c36e70b366dc33796cd72",
+  "roots": {
+    ".": "sha256:3267c72fa5a10c0538d60b1ff5fc39032e50cb50a04c36e70b366dc33796cd72",
+    "src": "sha256:7882fbcb0ab1acc7a88502a9d66d0b34b4bf099e3cf64dbec51d0b6e50cad38a"
+  }
+}

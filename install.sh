@@ -6,7 +6,7 @@
 #   ./install.sh --project <path>           install into <path>/.claude (one project or workspace)
 #   ./install.sh ... --overlay <dir>        also install a private overlay (see overlays/_template/README.md)
 #   ./install.sh ... --addon graphify       also install the optional /graphify build skill
-#   ./install.sh ... --cursor               also install the generated Cursor layer (after Phase C builds it)
+#   ./install.sh ... --cursor               also install the generated Cursor layer (cursor/.cursor/)
 #   ./install.sh ... --prune-legacy         back up and remove files retired from the original install (restored on uninstall)
 #   ./install.sh ... --dry-run              show what would change and stop (the default when not run in a terminal)
 #   ./install.sh ... --yes                  don't ask for confirmation

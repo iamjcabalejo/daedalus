@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.trust/1",
+  "title": "Trust store (daedalus.trust/1)",
+  "description": "<user>/.workflow/trust.json (P1a plan §3.7). `repos` is keyed by repository identity (sha256:<hex>, which the subset can't express as a key pattern; lib/trust.py checks it). `commands` is keyed `<channel>:<root>:<name>`. Entries hold a command digest and `trusted_at`, never command text or credentials.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "repos"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.trust/1"},
+    "repos": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["remote", "root", "commands"],
+        "properties": {
+          "remote": {"type": ["string", "null"]},
+          "root": {"type": "string", "minLength": 1},
+          "commands": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["digest", "trusted_at"],
+              "properties": {
+                "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+                "trusted_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

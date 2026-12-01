@@ -391,7 +391,14 @@ For complex work, `token-policy.md` asks for a short internal XML blueprint (`<r
 
 - **Overlays.** A private folder adds one team's specifics: an always-on context rule, an Argus domain pack (business invariants), ticket keys and chat settings, sign-in notes for browser QA, and daily-report sources. Overlays are never part of this repository (`overlays/*` is gitignored; only `overlays/_template/` is tracked). Install one with `./install.sh --user --overlay overlays/<name>`, or copy it into `~/.claude/overlays/<name>/` for plugin installs. Guide: [docs/guides/writing-an-overlay.md](docs/guides/writing-an-overlay.md).
 - **New stacks.** Copy `.claude/skills/stacks/_template.md`; guide: [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md).
-- **Cursor.** Cursor imports `.claude/agents`, `.claude/skills` and the `.claude/settings*.json` hooks, so a script install already gives Cursor the roles, the skills and the session-start detection, and both tools share `.workflow/`. The thin generated Cursor layer (always-apply rules, auto-attached stack-pack rules, command skills, and `readonly` overrides for Argus and QA) hasn't shipped yet; until it does, use Claude Code for the commands.
+- **Cursor.** Cursor imports `.claude/agents`, `.claude/skills` and the `.claude/settings*.json` hooks. Install the thin layer on top so rules, slash commands and readonly Argus/QA overrides work in Cursor:
+
+  ```bash
+  ./install.sh --project /path/to/your/repo --cursor
+  # or: ./install.sh --user --cursor
+  ```
+
+  That copies `.claude/` plus `cursor/.cursor/` → `<repo>/.cursor/` (always-apply workflow rules, stack packs auto-attached by file globs, `/setup` `/feature-plan` `/project-manager` … as skills, `readonly` `argus`/`qa-tester`, Playwright in `mcp.json`, and a `sessionStart` hooks.json fallback). Both tools share `.workflow/`. Regenerate the layer with `scripts/build-cursor.sh` after editing `.claude/` or `cursor-overrides/`. If Cursor's Claude-settings import is off, the generated `hooks.json` still runs `.claude/hooks/session-init.sh`.
 
 <details>
 <summary><b>Migrating from the original install</b></summary>
@@ -415,13 +422,15 @@ Details and cleanup steps: [docs/guides/migrating-from-the-original-install.md](
 ```
 CLAUDE.md                 Session contract, command table, roles (script installs load it as a rule)
 .claude/                  The source tree: commands, agents (roles), skills (incl. stacks/ packs), rules, hooks, scripts
+cursor-overrides/         Hand-authored Cursor snippets (mcp, hooks, readonly agents, contract rule)
+cursor/.cursor/           Generated Cursor thin layer (scripts/build-cursor.sh; don't edit)
 plugins/                  Generated plugins: daedalus and daedalus-qa (scripts/build-plugin.sh; don't edit)
 .claude-plugin/           Generated marketplace manifest
-install.sh                Script install / uninstall
+install.sh                Script install / uninstall (`--cursor` copies the Cursor layer)
 templates/                workflow-config.example.yml
 overlays/_template/       Overlay format and backup steps (real overlays are gitignored)
 addons/graphify/          Optional /graphify build skill
-scripts/                  Hub checks and builds: test-all (runs every check), the test suites, lint-packs, check-generic, build-plugin
+scripts/                  Hub checks and builds: test-all, lint-packs, check-generic, build-plugin, build-cursor
 scripts/probes/           Capability probes for the host CLI (maintainer tooling; never shipped in plugins)
 bench/                    Benchmark harness and task suite (maintainer tooling; never shipped in plugins)
 docs/                     Plans, validation results, reviews, guides, README assets, and the calibration corpus
@@ -430,7 +439,7 @@ docs/                     Plans, validation results, reviews, guides, README ass
 
 </details>
 
-- Change `.claude/`, then run `scripts/build-plugin.sh` and commit the regenerated `plugins/`. CI fails if it's out of date (`--check`).
+- Change `.claude/`, then run `scripts/build-plugin.sh` and `scripts/build-cursor.sh`, and commit the regenerated `plugins/` and `cursor/.cursor/`. CI fails if either is out of date (`--check`).
 - Before committing, run `scripts/test-all.sh` (every hub check, as CI runs it; `--skip <name>` skips one).
 - Keep `CLAUDE.md`'s command and role tables in step with `.claude/commands/` and `.claude/agents/`.
 - The counts on the README cards (`docs/assets/proof-*.svg`) come from `docs/validation/` and `.claude/skills/stacks/`; update them when those change.

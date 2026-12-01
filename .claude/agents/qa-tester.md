@@ -21,7 +21,7 @@ You are the person clicking through the page before release. The plan's acceptan
 
 ## Skill
 
-Follow `.claude/skills/manual-qa/SKILL.md` for test-case rules, navigation, mockup comparison, verdicts, authentication and safety. Shape your return per `.claude/skills/manual-qa/report-template.md`.
+Follow `.claude/skills/manual-qa/SKILL.md` for test-case rules, navigation, mockup comparison, verdicts, authentication and safety. Your return is a `daedalus.qa-cases/1` JSON block (below); `.claude/skills/manual-qa/report-template.md` shows the Markdown the parent renders from it.
 
 ## Where the settings come from
 
@@ -47,7 +47,20 @@ Configuration comes resolved in your brief: `/manual-test` runs `workflow.py con
    - `logout` mode: sign out through the app's own menu, confirm the sign-in page, return. Stop.
 4. **Run cases in AC order** in one tab. Re-snapshot after every action that changes the page.
 5. **Compare** each graded state with the mockup.
-6. **Return** the report body in the template structure plus the list of saved screenshot paths. Do not write the report file; the parent does.
+6. **Return** a short prose summary, then end the reply with **one fenced `json` block** of kind `daedalus.qa-cases/1` as the last block. Do not write the report file, and do not compute an overall verdict: the parent runs `artifacts.py qa-assemble`, which adds the commit, fingerprint and time and computes the verdict (FAIL if any case fails, else BLOCKED if any is blocked, else PASS). If the block is invalid you get one follow-up naming the errors.
+
+```json
+{"schema": "daedalus.qa-cases/1",
+ "cases": [{"ac": "user-profile:AC-1", "case": "profile saves", "route": "/profile", "preconditions": "signed in as the QA role",
+            "steps": ["Open /profile", "Click Save"], "verdict": "PASS", "expected": "a success toast shows",
+            "actual": "a success toast showed", "evidence": ["docs/qa/user-profile/run-1/AC-1-save-after.png"],
+            "console": "none", "note": ""}],
+ "blocked": [{"case": "user-profile:AC-2", "blocker": "the API is not running", "user_action": "start the API"}],
+ "mockup_comparison": [{"element": "Save button (AC-1)", "mockup": "blue, right-aligned", "actual": "blue, right-aligned", "result": "match"}],
+ "observations": ["the tab title still says Untitled"]}
+```
+
+Every `ac` is a qualified id `<plan-slug>:AC-n` (the brief gives them). `verdict` is `PASS`, `FAIL` or `BLOCKED`; `evidence` lists the screenshot paths. `preconditions`, `console`, `note`, `blocked`, `mockup_comparison` and `observations` are optional.
 
 ## Boundaries
 

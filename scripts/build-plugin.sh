@@ -9,11 +9,13 @@
 #   plugins/daedalus/      the workflow: commands, roles, skills (plus workflow-contract/rules/), scripts, hooks/hooks.json
 #   plugins/daedalus-qa/   companion for browser QA: qa-tester, manual-qa, /manual-test and .mcp.json (Playwright),
 #                          so the Playwright server only starts for people who install it (decision D8), plus its own
-#                          copy of workflow.py, detect-stack.py and scripts/lib/ (QA_SCRIPTS, PF-9), so
-#                          /daedalus-qa:manual-test resolves configuration and commands without the main plugin's path;
+#                          copy of workflow.py, detect-stack.py, artifacts.py and scripts/lib/ (QA_SCRIPTS, PF-9) plus
+#                          the artifact schemas in scripts/schemas/ (PF-6), so /daedalus-qa:manual-test resolves
+#                          configuration and commands and runs `qa-assemble` without the main plugin's path;
 #                          its Markdown names main-plugin commands with their prefix (`/setup` → `/daedalus:setup`)
 #   .claude-plugin/marketplace.json   makes this repo a marketplace for both
 # Only tracked or new unignored files under .claude/ are used, so gitignored overlays and local files never reach a plugin.
+# Every mode first checks that .claude/scripts/lib/version.py's DAEDALUS_VERSION equals VERSION below.
 set -euo pipefail
 HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export HUB
@@ -33,7 +35,12 @@ QA_SKILLS = {"manual-qa"}
 HOOK_SCRIPTS = ("session-init.sh", "audit.sh")
 # Scripts (relative to .claude/scripts/) the QA plugin ships as well, byte-identical; "lib/" is the whole folder,
 # structure kept. A QA prompt that names one points at the QA plugin's own copy.
-QA_SCRIPTS = ("workflow.py", "detect-stack.py", "lib/")
+QA_SCRIPTS = ("workflow.py", "detect-stack.py", "artifacts.py", "lib/")
+# The schema files `artifacts.py qa-assemble` validates against (qa-cases, qa) ship in the QA plugin under
+# scripts/schemas/ (daedalus-hardening-p1b PF-6); artifacts.schema_dir() finds either location. No SKILL.md goes with
+# them, so no second skill appears.
+SCHEMA_SRC = ".claude/skills/workflow-artifacts/schemas/"
+QA_SCHEMA_DEST = "scripts/schemas"
 PLAYWRIGHT = {"command": "npx", "args": ["-y", "@playwright/mcp@latest"]}
 # A `.claude/<kind>/` path written as a project-relative reference (not ~/.claude/, $HOME/.claude/ or <root>/.claude/).
 REF = re.compile(r"(`?)(?<![\w/~}$])\.claude/(rules|skills|commands|agents|scripts)/([A-Za-z0-9_.-]+)?((?:/[A-Za-z0-9_.<>-]+)*)/?(`?)")
@@ -162,6 +169,8 @@ def build(out: Path) -> None:
             continue
         if kind not in ("commands", "agents", "skills", "scripts"):
             continue
+        if kind == "skills" and rel.startswith(SCHEMA_SRC) and rel.endswith(".schema.json"):
+            put(roots[QA].joinpath(QA_SCHEMA_DEST, parts[-1]), src.read_bytes(), False)  # plus the normal copy below
         if kind == "scripts":
             for plugin in (MAIN, QA) if ships_in_qa("/".join(parts[1:])) else (MAIN,):
                 data = render(src.read_text(), plugin) if src.suffix == ".md" else src.read_bytes()
@@ -247,7 +256,22 @@ def name_clashes() -> list[str]:
     skills = {Path(f).parts[2] for f in files if re.fullmatch(r"\.claude/skills/[^/]+/SKILL\.md", f)}
     return sorted(commands & skills)
 
+def version_mismatch() -> str:
+    """'' when lib/version.py's DAEDALUS_VERSION equals VERSION; otherwise a message (daedalus-hardening-p1b AC-14)."""
+    path = hub / ".claude/scripts/lib/version.py"
+    found = re.search(r'^DAEDALUS_VERSION\s*=\s*"([^"]+)"', path.read_text(encoding="utf-8"), re.M) if path.is_file() else None
+    if found is None:
+        return f"cannot read DAEDALUS_VERSION from {path.relative_to(hub)}"
+    if found.group(1) != VERSION:
+        return (f"version mismatch: .claude/scripts/lib/version.py says {found.group(1)}, "
+                f"scripts/build-plugin.sh VERSION says {VERSION}; set both to the same value")
+    return ""
+
 def main() -> int:
+    mismatch = version_mismatch()
+    if mismatch:
+        print(mismatch)
+        return 1
     clashes = name_clashes()
     if clashes:
         print(f"skill and command share a name (the skill wins, so the command never runs): {', '.join(clashes)}")

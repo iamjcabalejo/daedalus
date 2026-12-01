@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.task/1",
+  "title": "Plan task (daedalus.task/1)",
+  "description": "One task of a plan layer (plan §3.6). Embedded in plan.layers[].tasks[], where the `schema` field may be left out (the plan's own `schema` covers it); a standalone task file carries it. `ac` holds bare AC ids of the task's own plan. `depends_on` and `writes` are optional so later phases can use them without a major bump.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "layer", "title", "done", "files", "ac"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.task/1"},
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+    "layer": {"type": "string", "minLength": 1},
+    "title": {"type": "string", "minLength": 1},
+    "done": {"type": "boolean"},
+    "files": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "ac": {"type": "array", "items": {"type": "string", "pattern": "^AC-[0-9]+$"}},
+    "depends_on": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "writes": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}

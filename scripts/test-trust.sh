@@ -10,7 +10,7 @@
 # untrusted and never recordable), U-trust-effective-12 (rework-3 RW3-AC-1..5: hidden characters make profile entries
 # and config overrides at any level malformed; text outputs show none), U-trust-effective-13 (RW3-AC-2..5: bidi
 # isolates and marks, C1 controls, BEL, DEL, soft hyphen and BOM, escaped or raw), U-trust-cli-01..05 (AC-11),
-# PT-trust-profile-01..03, PT-trust-config-01,
+# U-trust-home-01..04 (daedalus-hardening-p1b:AC-16: a refused DAEDALUS_HOME fails closed for writes), PT-trust-profile-01..03, PT-trust-config-01,
 # PT-trust-nongit-01, PT-trust-repoid-01 (AC-12), PT-trust-workspace-archive-01 (rework-1 RW1-AC-2: a TL3 override
 # needs the store), U-trust-consumers-01 (AC-13: prompts take runnable commands from `config commands`),
 # U-trust-banner-01 (AC-7: the session banner shows `(untrusted)` instead of an untrusted command's text),
@@ -1291,6 +1291,101 @@ class TrustCliTests(TempCase):
         self.assertIn("trusted: detected", text)
         self.cli_json("trust", "record", "--repo", str(self.repo), "--root", ".", "--name", "build")
         self.assertNotIn("make build", (self.home / ".workflow" / "trust.json").read_text())
+
+
+# ---------------------------------------------------------------- AC-16: refused DAEDALUS_HOME fails closed
+
+class TrustHomeRefusedTests(TempCase):
+    """U-trust-home-01..04 (daedalus-hardening-p1b:AC-16, PF-8). The CLI runs through a wrapper that points the
+    password-database home at a temporary folder, so even a regression can't write the real ~/.workflow."""
+
+    RUNNER = ("import os, pwd, sys\n"
+              "scripts, pw, argv = sys.argv[1], sys.argv[2], sys.argv[3:]\n"
+              "real = pwd.getpwuid\n"
+              "def fake(uid):\n"
+              "    r = real(uid)\n"
+              "    return pwd.struct_passwd((r.pw_name, r.pw_passwd, r.pw_uid, r.pw_gid, r.pw_gecos, pw, r.pw_shell))\n"
+              "pwd.getpwuid = fake\n"
+              "sys.path.insert(0, scripts)\n"
+              "import workflow\n"
+              "sys.exit(workflow.main(argv))\n")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = self.project("ws/repo")
+        (self.repo / "package.json").write_text((FIX / "package.fixture.json").read_text())
+        self.write("ws/repo/.workflow/profile.json", json.dumps(profile(
+            dev={"cmd": "make dev", "source": "/setup", "confidence": "user"})))
+        self.cwd = self.mkdir("cwd")
+
+    def run_cli(self, home: str, *args: str, expect: Optional[int] = 0) -> subprocess.CompletedProcess:
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CLAUDE_PROJECT_DIR", "DAEDALUS_POLICY_DIR", "GIT_DIR", "GIT_WORK_TREE")}
+        env.update({"DAEDALUS_HOME": home, "HOME": str(self.fake_home), "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"})
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", self.RUNNER, str(SCRIPTS), str(self.pw), *args],
+                                capture_output=True, text=True, cwd=str(self.cwd), env=env, timeout=120)
+        if expect is not None:
+            self.assertEqual(result.returncode, expect, result.stderr + result.stdout)
+        return result
+
+    def assert_refused_write(self, home: str, reason: str) -> None:
+        watched = (self.pw, self.fake_home, self.cwd, self.repo, self.tmp / "relative-home")
+        before = [tree_state(p) for p in watched]
+        failed = self.run_cli(home, "trust", "record", "--repo", str(self.repo), "--root", ".", "--name", "dev",
+                              "--json", expect=3)
+        error = json.loads(failed.stdout)["error"]
+        self.assertEqual(error["code"], "E_TRUST_HOME_REFUSED")
+        self.assertIn("DAEDALUS_HOME", error["message"])
+        self.assertIn(reason, error["message"])
+        self.assertTrue(error["fix"])
+        self.assertIn("E_TRUST_HOME_REFUSED", failed.stderr)
+        self.assertEqual([tree_state(p) for p in watched], before)  # no trust.json, trust.lock or .workflow/ anywhere
+        for name in ("trust.json", "trust.lock"):
+            self.assertFalse(list(self.tmp.rglob(name)), name)
+        pending = self.run_cli(home, "trust", "record", "--repo", str(self.repo), "--pending", "--digest",
+                               trust.set_digest([]), "--json", expect=None)
+        self.assertEqual(self.pw.joinpath(".workflow").exists(), False, pending.stdout)
+
+    def test_U_trust_home_01_a_relative_value_fails_closed(self) -> None:
+        self.assert_refused_write("relative-home", "not an absolute path")
+
+    def test_U_trust_home_02_a_missing_absolute_path_fails_closed(self) -> None:
+        self.assert_refused_write(str(self.tmp / "no-such-folder"), "not a directory")
+
+    def test_U_trust_home_03_an_accepted_path_is_written(self) -> None:
+        done = self.run_cli(str(self.home), "trust", "record", "--repo", str(self.repo), "--root", ".",
+                            "--name", "dev", "--json")
+        self.assertEqual([r["key"] for r in json.loads(done.stdout)["recorded"]], ["profile:.:dev"])
+        self.assertTrue((self.home / ".workflow" / "trust.json").is_file())
+        self.assertFalse((self.pw / ".workflow").exists())
+        # In process: the refusal is data on the store, and revoke is a write too
+        store = trust.TrustStore(ctx=self.ctx({"DAEDALUS_HOME": "relative-home"}), repo_top=self.repo)
+        self.assertEqual(store.home_refusal["reason"], "not an absolute path")
+        repo = trust.repo_identity(self.repo)
+        with self.assertRaises(ConfigError) as caught:
+            store.record(repo, {"profile:.:dev": ZERO})
+        self.assertEqual(caught.exception.code, "E_TRUST_HOME_REFUSED")
+        with self.assertRaises(ConfigError) as caught:
+            store.revoke(repo)
+        self.assertEqual(caught.exception.code, "E_TRUST_HOME_REFUSED")
+        self.assertFalse((self.pw / ".workflow").exists())
+        ok = trust.TrustStore(ctx=self.ctx({"DAEDALUS_HOME": str(self.home)}), repo_top=self.repo)
+        self.assertIsNone(ok.home_refusal)
+        unset = trust.TrustStore(ctx=self.ctx({}), repo_top=self.repo)
+        self.assertIsNone(unset.home_refusal)
+
+    def test_U_trust_home_04_reads_keep_the_fallback_and_the_warning(self) -> None:
+        before = [tree_state(p) for p in (self.pw, self.fake_home, self.cwd, self.repo)]
+        for args in (("config", "resolve"), ("config", "commands"), ("trust", "list"), ("trust", "pending")):
+            with self.subTest(args=args):
+                out = self.run_cli("relative-home", *args, "--repo", str(self.repo), "--json")
+                doc = json.loads(out.stdout)
+                self.assertIn("DAEDALUS_HOME=relative-home ignored (not an absolute path)", out.stdout)
+                store = doc.get("store")
+                if isinstance(store, dict):
+                    self.assertEqual(store["path"], str(self.pw / ".workflow" / "trust.json"))
+        self.assertEqual([tree_state(p) for p in (self.pw, self.fake_home, self.cwd, self.repo)], before)
 
 
 # ---------------------------------------------------------------- AC-12: malicious fixtures
