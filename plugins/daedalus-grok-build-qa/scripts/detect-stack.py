@@ -595,10 +595,26 @@ def other_ecosystem_commands(names: set, texts: dict, deps: set, rel_files: list
             out["lint"] = cmd("bundle exec rubocop", ".rubocop.yml", "derived")
         if "rails" in deps:
             out["dev"] = cmd("bin/rails server", "rails", "derived")
+    spring = bool(deps & {"spring-boot", "springframework", "spring-boot-starter-web"})
     if "pom.xml" in names:
         out.update(test=cmd("mvn test", "pom.xml", "derived"), build=cmd("mvn package", "pom.xml", "derived"))
+        if spring:
+            out["dev"] = cmd("mvn spring-boot:run", "spring-boot", "inferred")
     elif names & {"build.gradle", "build.gradle.kts"}:
         out.update(test=cmd("./gradlew test", "build.gradle", "derived"), build=cmd("./gradlew build", "build.gradle", "derived"))
+        if spring:
+            out["dev"] = cmd("./gradlew bootRun", "spring-boot", "inferred")
+    if "composer.json" in names:
+        out["install"] = cmd("composer install", "composer.json", "derived")
+        laravel = ("laravel/framework" in deps or "artisan" in names
+                   or any(f == "artisan" or f.endswith("/artisan") for f in rel_files))
+        if laravel:
+            out["test"] = cmd("php artisan test", "laravel", "derived")
+            out["dev"] = cmd("php artisan serve", "laravel", "derived")
+        elif "phpunit/phpunit" in deps or "pestphp/pest" in deps or any(
+                f == "phpunit.xml" or f.endswith("/phpunit.xml") or f == "phpunit.xml.dist"
+                or f.endswith("/phpunit.xml.dist") for f in rel_files):
+            out["test"] = cmd("./vendor/bin/phpunit", "phpunit", "derived")
     if "dbt_project.yml" in names:
         out.update(test=cmd("dbt test", "dbt_project.yml", "derived"), build=cmd("dbt build", "dbt_project.yml", "derived", body="dbt build"))
     if any(n.endswith(".tf") for n in names) and "lint" not in out:

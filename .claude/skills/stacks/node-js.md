@@ -3,8 +3,8 @@ name: node-js
 detect:
   files: ["**/server.js", "**/server.ts", "**/handler.js", "**/handler.ts", "**/worker*.js", "**/worker*.ts", "**/nest-cli.json", "**/ecosystem.config.js"]
   weak: ["**/*.js", "**/*.ts", "**/*.mjs", "**/*.cjs", "**/app.js", "**/package.json", "**/index.js", "**/index.ts"]   # count only when a files glob or signal also matches
-  signals: ["express", "fastify", "koa", "@nestjs/", "@aws-sdk/", "aws-sdk", "\"pg\"", "mysql2", "mongoose", "prisma", "sequelize", "knex", "ioredis", "\"redis\"", "bullmq", "kafkajs", "amqplib", "node-cron", "process.on(", "exports.handler", "require(\"node:"]
-evidence: "seed: idioms from a live calibration run plus a small set of code review findings on Node services; the rest is unvalidated"
+  signals: ["express", "fastify", "koa", "@nestjs/", "@trpc/", "@apollo/server", "graphql-yoga", "graphql/", "prisma", "drizzle-orm", "@aws-sdk/", "aws-sdk", "\"pg\"", "mysql2", "mongoose", "sequelize", "knex", "ioredis", "\"redis\"", "bullmq", "kafkajs", "amqplib", "node-cron", "process.on(", "exports.handler", "require(\"node:"]
+evidence: "seed: idioms from a live calibration run plus a small set of code review findings on Node services; Nest/tRPC/GraphQL/Prisma/Drizzle lines are seed — unvalidated"
 ---
 
 # Node.js services (Express, Fastify, NestJS, Lambda, workers, CLIs)
@@ -37,6 +37,30 @@ This pack is for server-side JavaScript and TypeScript. Browser code belongs to 
   - create clients at module scope and reuse them;
   - handle SIGTERM idempotently and drain in-flight work;
   - log with a correlation id and no secrets.
+
+**When NestJS (`@nestjs/`, `nest-cli.json`) is detected:**
+- modules and providers for DI; keep controllers thin → services → data access;
+- guards and pipes are the authz and validation edge (run before handlers);
+- interceptors for logging, timeouts and response shaping — not for authorization;
+- exception filters map domain errors to HTTP; never send stacks to clients in prod;
+- for queues or cron (`@nestjs/bull`, `@nestjs/schedule`), make handlers idempotent and use stable job ids.
+
+**When tRPC (`@trpc/`) is detected:**
+- validate every procedure `input` (and `output` when the repo does) with zod or the repo's validator;
+- put auth in `context` / middleware before business logic; never trust client-supplied role or owner fields;
+- map errors to a stable client shape; don't leak internal messages in production.
+
+**When GraphQL (Apollo Server, Yoga, Nest GraphQL) is detected:**
+- keep resolvers thin; authorize at the field, shield or Nest guard layer;
+- use DataLoader (or equivalent batching) for relations to avoid N+1;
+- set depth and complexity limits on public schemas;
+- never put stack traces or internal paths in GraphQL `extensions`.
+
+**When Prisma or Drizzle is detected (server usage):**
+- never call `update`/`delete`/`deleteMany` with an empty or `undefined` `where` (Prisma and similar ORMs can match every row);
+- wrap multi-step writes in `$transaction` (Prisma) or `db.transaction` (Drizzle);
+- reuse one client / pool per process; don't open a new connection per request;
+- prefer typed query builders; parameterize any raw SQL (`$queryRaw` / `sql` tagged templates).
 
 ## Review
 
@@ -73,7 +97,7 @@ This pack is for server-side JavaScript and TypeScript. Browser code belongs to 
   - per-step timeouts swallowed without signalling partial failure;
   - per-row read failures in a reconcile loop swallowed without retry or metric;
   - `process.on('unhandledRejection')` that only logs.
-- **FM-09 Scoped writes:** ORM `update`/`deleteMany` with an empty or undefined `where` (Prisma, Sequelize and Mongoose can then match every row).
+- **FM-09 Scoped writes:** ORM `update`/`deleteMany` with an empty or undefined `where` (Prisma, Drizzle, Sequelize and Mongoose can then match every row).
 - **FM-11 Semantics:**
   - **Money:**
     - `Number(x) || 0` and `parseFloat(x) || 0` on money, rate or fee fields turn a missing value into a silent $0;
@@ -90,7 +114,10 @@ This pack is for server-side JavaScript and TypeScript. Browser code belongs to 
   - Express middleware order: an auth middleware registered after the routes it should protect;
   - owner or role ids taken from `req.body`;
   - prototype pollution through deep-merging user input (`_.merge`, `Object.assign` on parsed JSON);
-  - SQL built with template literals (`` `LIMIT ${n}` ``) instead of parameters.
+  - SQL built with template literals (`` `LIMIT ${n}` ``) instead of parameters;
+  - a Nest route missing a guard that sibling routes use;
+  - a tRPC procedure that skips context auth;
+  - a GraphQL field resolver that trusts parent args without a field-level check.
 - **FM-14 Secrets:**
   - committed `.env` files;
   - `console.log(req.headers)` or `console.log(config)`;
@@ -100,7 +127,8 @@ This pack is for server-side JavaScript and TypeScript. Browser code belongs to 
   - `process.env.X` read without validation at startup, so a typo becomes `undefined`;
   - state files (tokens, caches, IP lists) written to the working directory, which assumes a single persistent instance.
 - **FM-16 Perf:**
-  - ORM N+1 (`include`/`populate` in loops);
+  - ORM N+1 (`include`/`populate` in loops; Prisma `findMany` inside a loop; Drizzle relation loads without batching);
+  - GraphQL resolver N+1 without DataLoader;
   - sequential `await` in a loop where bounded parallelism (`p-limit`) fits;
   - loading whole tables or files into memory.
 - **FM-18 Tests:**
@@ -135,7 +163,10 @@ This pack is for server-side JavaScript and TypeScript. Browser code belongs to 
 
 ## Entry points (scan mode)
 - `package.json` `main`, `bin` and `scripts`;
-- `server`/`app` bootstrap and Express, Fastify or NestJS routers;
+- `server`/`app` bootstrap and Express, Fastify or NestJS routers / modules;
+- tRPC routers and procedure definitions;
+- GraphQL schema, resolvers and Apollo/Yoga server bootstrap;
+- Prisma schema / client and Drizzle schema modules;
 - Lambda `exports.handler`;
 - BullMQ, SQS or Kafka consumers;
 - `node-cron` jobs and CLI scripts;

@@ -3,8 +3,8 @@ name: web-frontend
 detect:
   files: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.component.ts", "**/vite.config.*", "**/next.config.*", "**/angular.json"]
   weak: ["**/*.ts", "**/*.js", "**/*.mjs", "**/package.json", "**/*.css", "**/*.scss", "**/*.html"]   # count only when a files glob or signal also matches
-  signals: ["react", "vue", "svelte", "@angular", "antd", "@tanstack/react-query", "jotai", "redux"]
-evidence: code review findings on React/TypeScript UIs; the framework-neutral parts apply to Vue, Svelte and Angular
+  signals: ["react", "vue", "svelte", "@angular", "antd", "@tanstack/react-query", "jotai", "redux", "\"next\"", "next/navigation", "next/app", "@apollo/client", "urql"]
+evidence: code review findings on React/TypeScript UIs; Next.js and GraphQL client lines are seed — unvalidated; framework-neutral parts apply to Vue, Svelte and Angular
 ---
 
 # Web frontend (React, Vue, Svelte, Angular)
@@ -45,6 +45,18 @@ evidence: code review findings on React/TypeScript UIs; the framework-neutral pa
   - never color alone.
 - **Env:** only public-prefixed variables (`VITE_`, `NEXT_PUBLIC_`) reach the client, and never secrets.
 
+**When Next.js (`next`, `next.config.*`) is detected:**
+- prefer the App Router conventions the repo already uses; don't mix pages and app routers without a migration plan;
+- default to Server Components; add `"use client"` only for interactivity, browser APIs or client-only libraries;
+- fetch and mutate on the server (Server Components, Server Actions, route handlers); pass plain serializable props to clients;
+- enforce authz in Server Actions and route handlers — hiding a button is never enforcement;
+- never put secrets in `NEXT_PUBLIC_*` or ship them into the client bundle.
+
+**When a GraphQL client (Apollo Client, urql, gql.tada) is detected:**
+- one shared client with auth headers from the session; no tokens in URLs or localStorage logs;
+- treat cache identity / normalization keys like TanStack query keys — missing fields cause stale or cross-user data;
+- keep documents colocated or in the repo's established layout; don't add a second GraphQL client.
+
 ## Review
 
 ### How the failure modes show up
@@ -60,11 +72,14 @@ evidence: code review findings on React/TypeScript UIs; the framework-neutral pa
   - query keys missing a filter input;
   - mutations that don't invalidate every query they affect;
   - a refetch that wipes unsaved form input;
-  - a row snapshot held in a drawer that goes stale after refresh.
+  - a row snapshot held in a drawer that goes stale after refresh;
+  - Next.js `fetch` cache / `revalidate` that serves another user's data or stale auth;
+  - Apollo/urql cache entries missing a tenant or user field in the key.
 - **FM-13 Authz:**
   - client role lists out of step with the server (a role silently loses access, or an action is offered that returns 403);
   - roles not taken from one shared constant;
-  - a client-only lock is never enforcement.
+  - a client-only lock is never enforcement;
+  - Next.js Server Actions or route handlers that skip session checks the page UI assumes.
 - **FM-14 Secrets:**
   - card data, passwords or tokens in `console.log`, URLs, WebSocket query strings, CSV exports or over-fetched rows;
   - `VITE_`/`NEXT_PUBLIC_` vars holding secrets.
@@ -103,7 +118,8 @@ evidence: code review findings on React/TypeScript UIs; the framework-neutral pa
 
 ## Entry points (scan mode)
 - The router config;
-- pages and routes;
-- API client modules;
+- pages, App Router layouts and route handlers;
+- Server Actions;
+- API and GraphQL client modules;
 - auth guards and role constants;
-- env files (`.env*`) and build config.
+- env files (`.env*`) and build config (`next.config.*`).

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="docs/validation/results-2026-11-25.md"><img src="docs/assets/proof-detection.svg" alt="Stack detection: 11 of 11 repo types, each in 0.1 s or less" height="80"></a>
   &nbsp;
-  <a href="#what-argus-checks"><img src="docs/assets/proof-argus.svg" alt="Argus review: 19 failure modes, 10 stack packs" height="80"></a>
+  <a href="#what-argus-checks"><img src="docs/assets/proof-argus.svg" alt="Argus review: 19 failure modes, 14 stack packs" height="80"></a>
 </p>
 
 <p align="center">
@@ -254,18 +254,22 @@ Stack knowledge lives in **packs**, each with Build, Review, Test, Commands and 
 
 <p>
   <img src="https://img.shields.io/badge/Python-FastAPI%20%C2%B7%20Django%20%C2%B7%20Flask-3776AB?logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/Node.js-Express%20%C2%B7%20Nest-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Node.js-Express%20%C2%B7%20Nest%20%C2%B7%20tRPC%20%C2%B7%20GraphQL-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js">
   <img src="https://img.shields.io/badge/Go-Gin%20%C2%B7%20stdlib-00ADD8?logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/C%23-.NET-512BD4?logo=dotnet&logoColor=white" alt="C# and .NET">
-  <img src="https://img.shields.io/badge/Web%20frontend-React%20%C2%B7%20Vue%20%C2%B7%20Svelte%20%C2%B7%20Angular-61DAFB?logo=react&logoColor=black" alt="Web frontend">
-  <img src="https://img.shields.io/badge/SQL%20migrations-Flyway%20%C2%B7%20Alembic%20%C2%B7%20Prisma-CC0200?logo=flyway&logoColor=white" alt="SQL migrations">
+  <img src="https://img.shields.io/badge/Ruby-Rails-CC342D?logo=ruby&logoColor=white" alt="Ruby and Rails">
+  <img src="https://img.shields.io/badge/Java-Spring%20Boot-6DB33F?logo=springboot&logoColor=white" alt="Java and Spring">
+  <img src="https://img.shields.io/badge/PHP-Laravel-FF2D20?logo=laravel&logoColor=white" alt="PHP and Laravel">
+  <img src="https://img.shields.io/badge/Rust-Axum%20%C2%B7%20Tokio-000000?logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/Web%20frontend-React%20%C2%B7%20Next.js%20%C2%B7%20Vue%20%C2%B7%20Svelte%20%C2%B7%20Angular-61DAFB?logo=react&logoColor=black" alt="Web frontend">
+  <img src="https://img.shields.io/badge/SQL%20migrations-Flyway%20%C2%B7%20Prisma%20%C2%B7%20Drizzle-CC0200?logo=flyway&logoColor=white" alt="SQL migrations">
   <img src="https://img.shields.io/badge/Data%20warehouse-dbt%20%C2%B7%20Snowflake-29B5E8?logo=snowflake&logoColor=white" alt="Data warehouse">
   <img src="https://img.shields.io/badge/IaC-Terraform%20%C2%B7%20CDK%20%C2%B7%20Helm-7B42BC?logo=terraform&logoColor=white" alt="Infrastructure as code">
   <img src="https://img.shields.io/badge/CI%2FCD-Actions%20%C2%B7%20GitLab%20%C2%B7%20Jenkins-2088FF?logo=githubactions&logoColor=white" alt="CI/CD">
   <img src="https://img.shields.io/badge/Serverless%20%26%20queues-Lambda%20%C2%B7%20SQS%20%C2%B7%20Kafka-FF9900" alt="Serverless and queues">
 </p>
 
-**Anything else** (Ruby, Rust, Elixir, …) falls back to the generic pack plus the 19 universal failure modes and your repo's own conventions, and reviews say which files had no pack. Adding a stack: [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md).
+**Anything else** (Elixir, Flutter, …) falls back to the generic pack plus the 19 universal failure modes and your repo's own conventions, and reviews say which files had no pack. Adding a stack: [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md).
 
 **Integrations:** tickets from **Linear**, **Jira** or **GitHub Issues**; chat from **Microsoft Teams** or **Slack** (for `/daily-report`); PR reviews on **GitHub**; optional code-graph orientation with [Graphify](https://github.com/Graphify-Labs/graphify).
 

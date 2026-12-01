@@ -2,10 +2,11 @@
 name: stacks
 description: >-
   Stack knowledge packs shared by every role: how to build, review and test code in a
-  given technology (python, node-js, go, csharp-dotnet, web-frontend, sql-migrations,
-  data-warehouse, iac, ci-cd, serverless-queues), plus a generic fallback and the
-  universal failure modes. Use when planning, implementing, testing or reviewing files:
-  load the packs that .workflow/profile.json lists for the root you're working in.
+  given technology (python, node-js, go, csharp-dotnet, ruby-rails, java-spring,
+  php-laravel, rust, web-frontend, sql-migrations, data-warehouse, iac, ci-cd,
+  serverless-queues), plus a generic fallback and the universal failure modes. Use when
+  planning, implementing, testing or reviewing files: load the packs that
+  .workflow/profile.json lists for the root you're working in.
 ---
 
 # Stack knowledge
@@ -31,9 +32,10 @@ There is one pack per technology. Every pack has the same sections, so each role
 - **The fallback for unknown stacks:** [_generic.md](_generic.md).
 - **The template for a new pack:** [_template.md](_template.md).
 - **Packs:**
-  - languages: `python.md`, `node-js.md`, `go.md`, `csharp-dotnet.md`;
-  - frontend: `web-frontend.md`;
-  - data: `sql-migrations.md`, `data-warehouse.md`;
+  - languages: `python.md`, `node-js.md`, `go.md`, `csharp-dotnet.md`, `ruby-rails.md`, `java-spring.md`, `php-laravel.md`, `rust.md`;
+  - frontend: `web-frontend.md` (includes Next.js and GraphQL clients);
+  - data: `sql-migrations.md` (includes Prisma and Drizzle), `data-warehouse.md`;
   - platform: `iac.md`, `ci-cd.md`, `serverless-queues.md`.
+  - NestJS, tRPC, GraphQL server, Prisma and Drizzle server usage live under `node-js.md` (gated “when detected” lines), not as separate packs.
 
 A file is a pack only if its frontmatter has a `detect:` block. The detector (`scripts/detect-stack.py`) reads `detect.files`, `detect.weak` and `detect.signals` from it, so keep that frontmatter accurate when you edit a pack.

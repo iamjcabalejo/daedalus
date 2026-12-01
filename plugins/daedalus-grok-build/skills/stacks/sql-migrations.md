@@ -1,20 +1,31 @@
 ---
 name: sql-migrations
 detect:
-  files: ["**/migrations/**", "**/migration/**", "**/V*__*.sql", "**/R__*.sql", "**/alembic/**", "**/db/migrate/**", "**/Migrations/*.cs", "**/liquibase/**", "**/changelog*.xml"]
+  files: ["**/migrations/**", "**/migration/**", "**/V*__*.sql", "**/R__*.sql", "**/alembic/**", "**/db/migrate/**", "**/Migrations/*.cs", "**/liquibase/**", "**/changelog*.xml", "**/prisma/schema.prisma", "**/prisma/migrations/**", "**/drizzle.config.*"]
   weak: ["**/*.sql"]   # loose SQL files load this pack only alongside a migration path
-evidence: code review findings on Flyway/Postgres; the principles apply to Alembic, Rails, EF, Liquibase and Prisma
+  # Prefer schema/config files over a bare "prisma" token (package.json deps alone are noisy).
+  signals: ["drizzle-kit", "prisma/schema"]
+evidence: code review findings on Flyway/Postgres; Prisma and Drizzle lines are seed — unvalidated; principles also apply to Alembic, Rails, EF and Liquibase
 ---
 
-# SQL schema migrations (Flyway, Alembic, Rails, EF, Liquibase; Postgres first)
+# SQL schema migrations (Flyway, Alembic, Rails, EF, Liquibase, Prisma, Drizzle; Postgres first)
 
 ## Build
 
 - **Follow the tool's conventions:**
   - Flyway: `V<version>__<desc>.sql`, versioned and never edited once applied, plus `R__` repeatables for views and functions;
   - Alembic: the `down_revision` chain;
-  - Rails, EF and Prisma: use the generator rather than hand-writing ids.
+  - Rails, EF, Prisma and Drizzle: use the generator rather than hand-writing ids.
 - **One logical change per migration.** Breaking changes use expand, migrate, contract: add a nullable column → backfill → enforce → drop the old one in a later release.
+
+**When Prisma is detected:**
+- prefer `prisma migrate` (dev) / `prisma migrate deploy` (shared envs) over `prisma db push`; `db push` skips migration history and drifts shared databases;
+- keep `schema.prisma` and the generated client in sync; commit migration SQL the team expects to apply;
+- use expand/contract for breaking column changes the same as Flyway.
+
+**When Drizzle (`drizzle-orm`, `drizzle-kit`) is detected:**
+- treat generated SQL migrations as the source of truth; prefer `drizzle-kit migrate` (or the repo's migrate script) over `drizzle-kit push` in shared envs;
+- `push` is for local prototyping only and is **unsafe** against shared databases.
 - **Safe DDL on Postgres:**
   - `SET lock_timeout` and `statement_timeout`;
   - `NOT VALID` then `VALIDATE CONSTRAINT`;
@@ -66,11 +77,13 @@ evidence: code review findings on Flyway/Postgres; the principles apply to Alemb
 
 ## Commands
 
-- **Migrations are unsafe by definition.** Never auto-run `flyway migrate`, `alembic upgrade`, `rails db:migrate`, `prisma migrate deploy` or `dotnet ef database update` against any shared database.
+- **Migrations are unsafe by definition.** Never auto-run `flyway migrate`, `alembic upgrade`, `rails db:migrate`, `prisma migrate deploy`, `prisma db push`, `drizzle-kit migrate`, `drizzle-kit push` or `dotnet ef database update` against any shared database.
 - **Read-only checks against a local DB only:** `flyway validate` and `flyway info`, and `sqlfluff lint` when configured.
 - **The test command is usually a gap.** Ask in `/setup` for the local migrate-and-verify command.
 
 ## Entry points (scan mode)
 - The migration folder in version order;
+- `prisma/schema.prisma` and `prisma/migrations`;
+- Drizzle schema modules and `drizzle.config.*`;
 - repeatable (`R__`) views and functions;
 - seed and fixture SQL.

@@ -107,7 +107,7 @@
     {
       "id": "H2",
       "kind": "git",
-      "label": "Rails API, no Ruby pack (public)",
+      "label": "Rails API with ruby-rails pack (public)",
       "repo": "gothinkster/rails-realworld-example-app",
       "sha": "a2ae4fff78b3337683cea988c023281dcb5551b9",
       "expect": {
@@ -115,6 +115,7 @@
         "roots": {
           ".": {
             "packs": [
+              "ruby-rails",
               "sql-migrations"
             ],
             "layer": "api",
@@ -139,6 +140,7 @@
           ".": {
             "packs": [
               "ci-cd",
+              "node-js",
               "web-frontend"
             ],
             "layer": "lib",
@@ -150,6 +152,7 @@
           },
           "apps/expo": {
             "packs": [
+              "node-js",
               "web-frontend"
             ],
             "layer": "ui",
@@ -184,7 +187,9 @@
             "ui": true
           },
           "packages/api": {
-            "packs": [],
+            "packs": [
+              "node-js"
+            ],
             "layer": "lib",
             "test": null,
             "lint": "pnpm lint",
@@ -202,7 +207,10 @@
             "ui": false
           },
           "packages/db": {
-            "packs": [],
+            "packs": [
+              "node-js",
+              "sql-migrations"
+            ],
             "layer": "lib",
             "test": null,
             "lint": "pnpm lint",
@@ -283,7 +291,7 @@
     {
       "id": "J",
       "kind": "git",
-      "label": "Rust Cargo workspace, no Rust pack (public)",
+      "label": "Rust Cargo workspace with rust pack (public)",
       "repo": "BurntSushi/ripgrep",
       "sha": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
       "expect": {
@@ -291,7 +299,8 @@
         "roots": {
           ".": {
             "packs": [
-              "ci-cd"
+              "ci-cd",
+              "rust"
             ],
             "layer": "cli",
             "test": "cargo test",
@@ -301,7 +310,9 @@
             "ui": false
           },
           "crates/cli": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -310,7 +321,9 @@
             "ui": false
           },
           "crates/globset": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -319,7 +332,9 @@
             "ui": false
           },
           "crates/grep": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -328,7 +343,9 @@
             "ui": false
           },
           "crates/ignore": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -337,7 +354,9 @@
             "ui": false
           },
           "crates/matcher": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -346,7 +365,9 @@
             "ui": false
           },
           "crates/pcre2": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -355,7 +376,9 @@
             "ui": false
           },
           "crates/printer": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -364,7 +387,9 @@
             "ui": false
           },
           "crates/regex": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -373,7 +398,9 @@
             "ui": false
           },
           "crates/searcher": {
-            "packs": [],
+            "packs": [
+              "rust"
+            ],
             "layer": "lib",
             "test": "cargo test",
             "lint": "cargo clippy",
@@ -677,6 +704,60 @@
         }
       },
       "expect": {}
+    },
+    {
+      "id": "S9",
+      "kind": "synthetic",
+      "label": "Spring Boot Maven API",
+      "files": {
+        "pom.xml": "<project>\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>com.example</groupId>\n  <artifactId>demo</artifactId>\n  <version>0.0.1</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-web</artifactId>\n      <version>3.2.0</version>\n    </dependency>\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>\n      <artifactId>junit-jupiter</artifactId>\n      <version>5.10.0</version>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n</project>\n",
+        "src/main/java/com/example/DemoApplication.java": "package com.example;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication\npublic class DemoApplication {\n  public static void main(String[] args) { SpringApplication.run(DemoApplication.class, args); }\n}\n",
+        "src/main/java/com/example/HelloController.java": "package com.example;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n@RestController\nclass HelloController {\n  @GetMapping(\"/\") String hello() { return \"ok\"; }\n}\n"
+      },
+      "expect": {
+        "tickets": "none",
+        "roots": {
+          ".": {
+            "packs": [
+              "java-spring"
+            ],
+            "layer": "api",
+            "test": "mvn test",
+            "lint": null,
+            "build": "mvn package",
+            "dev": "mvn spring-boot:run",
+            "ui": false
+          }
+        }
+      }
+    },
+    {
+      "id": "S10",
+      "kind": "synthetic",
+      "label": "Laravel app via Composer",
+      "files": {
+        "composer.json": "{\n  \"name\": \"example/laravel-app\",\n  \"require\": {\n    \"php\": \"^8.2\",\n    \"laravel/framework\": \"^11.0\"\n  },\n  \"require-dev\": {\n    \"phpunit/phpunit\": \"^11.0\"\n  }\n}\n",
+        "artisan": "#!/usr/bin/env php\n<?php\n// laravel artisan stub\n",
+        "bootstrap/app.php": "<?php\nreturn [];\n",
+        "app/Http/Controllers/Controller.php": "<?php\nnamespace App\\Http\\Controllers;\nclass Controller {}\n",
+        "routes/api.php": "<?php\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/health', fn () => ['ok' => true]);\n"
+      },
+      "expect": {
+        "tickets": "none",
+        "roots": {
+          ".": {
+            "packs": [
+              "php-laravel"
+            ],
+            "layer": "api",
+            "test": "php artisan test",
+            "lint": null,
+            "build": null,
+            "dev": "php artisan serve",
+            "ui": false
+          }
+        }
+      }
     }
   ]
 }
