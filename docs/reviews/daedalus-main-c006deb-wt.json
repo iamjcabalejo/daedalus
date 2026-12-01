@@ -1,0 +1,104 @@
+{
+  "schema": "daedalus.review/1",
+  "review_id": "iamjcabalejo/daedalus@main:c006deb20518188b72ffb02140d980ae8178c18e+wt-a0e9eda3e040",
+  "repo": "iamjcabalejo/daedalus",
+  "branch": "main",
+  "head_sha": "c006deb20518188b72ffb02140d980ae8178c18e",
+  "base_ref": "origin/main",
+  "base_sha": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "merge_base": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "scope": "working-tree",
+  "source_fingerprint": {
+    "overall": "sha256:a0e9eda3e0404dc53afe619528cb1bbd79f2b9face8185caadc4447084ee6fbe",
+    "roots": {
+      ".": "sha256:a0e9eda3e0404dc53afe619528cb1bbd79f2b9face8185caadc4447084ee6fbe"
+    }
+  },
+  "claim": {
+    "schema": "daedalus.review-findings/1",
+    "stacks": [
+      "python",
+      "ci-cd"
+    ],
+    "uncovered": [],
+    "domain": "ticketboat",
+    "ac": {
+      "met": 6,
+      "not_met": 6,
+      "not_visible": 3
+    },
+    "findings": [
+      {
+        "id": "c006deb-1",
+        "severity": "important",
+        "category": "correctness",
+        "family": "FM-09",
+        "title": "After test/review fail → rework, gate steps stay done so re-admit is refused",
+        "path": ".claude/scripts/lib/machine.py",
+        "line": 217,
+        "new": true
+      },
+      {
+        "id": "c006deb-2",
+        "severity": "important",
+        "category": "correctness",
+        "family": "FM-12",
+        "title": "Plan-digest drift is journaled but does not invalidate or reopen gate evidence",
+        "path": ".claude/scripts/lib/runtime.py",
+        "line": 941,
+        "new": true
+      },
+      {
+        "id": "c006deb-3",
+        "severity": "important",
+        "category": "ownership",
+        "family": "FM-19",
+        "title": "Cursor install trees still teach 0.4.0 production ready without workflow.py complete",
+        "path": ".cursor/skills/project-manager/SKILL.md",
+        "line": 74,
+        "new": true
+      },
+      {
+        "id": "c006deb-4",
+        "severity": "important",
+        "category": "reliability",
+        "family": "FM-08",
+        "title": "Reconciliation scenarios 3–9 incomplete; scenario 3 skips step_finished",
+        "path": ".claude/scripts/lib/runtime.py",
+        "line": 1295,
+        "new": true
+      },
+      {
+        "id": "c006deb-5",
+        "severity": "consider",
+        "category": "correctness",
+        "family": "FM-04",
+        "title": "--idempotency-key is accepted but never consulted",
+        "path": ".claude/scripts/lib/journal.py",
+        "line": 288,
+        "new": true
+      },
+      {
+        "id": "c006deb-6",
+        "severity": "consider",
+        "category": "ownership",
+        "family": "FM-18",
+        "title": "AC-13 timing and most SM-/U-/CR-* matrices remain deferred",
+        "path": "scripts/test-state.sh",
+        "line": 141,
+        "new": true
+      }
+    ],
+    "not_reviewed": [
+      "plugins/**",
+      "docs/plans/daedalus-hardening-p2a.md",
+      "docs/plans/daedalus-hardening-p2b.md",
+      "docs/plans/daedalus-hardening-p2c.md",
+      "scripts/fixtures/jsonschema-suite/**",
+      "cursor/.cursor/** (beyond PM skill and compounding-dev-cycle rule cited)"
+    ],
+    "pack_suggestions": []
+  },
+  "body_path": "docs/reviews/daedalus-main-c006deb-wt.md",
+  "body_sha256": "sha256:4a049d8b973596feee7de21ec9feff76fb4d79b8e8702d1f954d987c89efd556"
+}

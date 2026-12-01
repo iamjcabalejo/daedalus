@@ -25,8 +25,9 @@ Every artifact has `schema: "daedalus.<kind>/<major>"`.
 | `evidence` | the runtime (`lib/evidence.py`) | see **Evidence** |
 | `policy`, `trust` | the config and trust code | their schema files live here |
 | `gate`, `waiver`, `escalation`, `capability`, `context` | later phases | **drafts**: they may change until their first writer ships |
+| `run-manifest`, `run-state`, `event`, `usage` | `workflow.py` runtime (`lib/runtime.py`) | `.workflow/runs/<id>/`; registered by `runtime.ensure_run_kinds()` |
 
-`run-manifest`, `run-state`, `event` and `usage` arrive with the runtime and register in the same folder. Benchmark results (`daedalus.bench/1`) keep their schemas in `bench/schema/`.
+Benchmark results (`daedalus.bench/1`) keep their schemas in `bench/schema/`.
 
 **Qualified AC ids.** Outside a plan's own JSON, an acceptance criterion is `<plan-slug>:AC-n`, where `<plan-slug>` is the plan file's stem (`user-profile`, `user-profile-rework-1`). A rework plan numbers from AC-1 again, so a bare id is ambiguous. The schema pattern is `^[a-z0-9][a-z0-9.-]*:AC-[0-9]+$`.
 

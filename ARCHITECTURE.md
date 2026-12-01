@@ -215,7 +215,8 @@ Files are a strict YAML subset (anchors, tags, block scalars and ambiguous boole
 - **The plan is the contract.** It has numbered acceptance criteria and one task block per affected layer (`### Layer: <layer> (<packs>)`), and every later handoff traces back to AC-n. After planning, the user runs `/clear` so plan-writing context doesn't carry into Code.
 - **Layer order:** data → api / worker → ui → infra, with `lib` and `cli` before whatever uses them. Each implementer gets the plan path, its own layer block, its roots, packs and safe commands, and the contracts from earlier layers. It never gets the whole plan.
 - **Gates:** Argus findings graded critical or important count as **Critical** and trigger rework; consider findings are Suggestions. Checks that couldn't run (a missing toolchain, or an unconfirmed or unsafe command) are **BLOCKED (env)**, not code failures, and go to the user. A QA FAIL triggers rework; a QA BLOCKED (sign-in, server down, missing data) goes to the user.
-- **Production ready** means no Critical items, every gate passing, and QA PASS, or N/A when the profile shows no UI.
+- **Production ready** means `workflow.py complete` returns ok (gates G1–G12: steps, blocked env, Critical findings, tests, qualified AC coverage, evidence freshness, scope, approval, journal, drift). Do not declare it from prose alone. See [docs/guides/recovery.md](docs/guides/recovery.md).
+- **Run store (0.5.0):** `/project-manager` drives the cycle through `workflow.py` (`init`, `admit`, `start`, `finish`, `complete`, `resume`, `status`, `cancel`). State lives under `.workflow/runs/<run-id>/` (gitignored): an append-only hash-chained journal, an atomic `state.json` snapshot, and a lease token. Integrity-checked, not tamper-proof.
 
 The other commands (`/scaffold`, `/test-gen`, `/code-cleanup`, `/code-optimize`, `/trace-flow`, `/argus-scan`, `/new-task`) use the same profile and packs and follow the same mode rules.
 
@@ -452,6 +453,7 @@ Validation runs are recorded in `docs/validation/results-<date>.md`, and reviews
 - **Hooks never block.** Both hooks exit 0, and the audit log records only the event name and a UTC timestamp.
 - **QA:** `qa-tester` never types credentials, never acts on identity-provider pages, and never runs against production. `qa.base_url` must be `localhost` or `127.0.0.1`.
 - **Tickets and chat:** writes happen only through a command that is itself the user's request, and chat is read-only.
+- **Run state (P1):** the journal and snapshot are integrity-checked (hash chain, flock, atomic rename), not tamper-proof. Local processes can still edit `.workflow/runs/**` until P2's Edit/Write deny. What is **deterministic** in P1: transitions, gates, lease ownership, journal verify/repair, drift checks. What is **agent-followed** until P2: that `/project-manager` actually calls the runtime and that prose does not claim "production ready" without `complete`.
 
 ## 12. Extending the workflow
 
@@ -483,11 +485,14 @@ D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and
 | D12 | Run state is local and uncommitted. **Validated JSON is canonical**; Markdown is rendered (reports, with a digest marker) or contract-fenced (plans), so the two can't diverge silently (§6.2, the `feature-planning` skill) |
 | D19 | Security policy merges monotonically across TL1–TL5: lower levels can only tighten a security key. TL1 needs a root-owned path (later also managed settings or the CI gate repository); organization policy installed per user is advisory TL2 (§4.4) |
 | D23 | Committed commands need the user's trust (`~/.workflow/trust.json`, keyed by digest): profile `user` and `confirmed` entries, and `commands` overrides in a committed `.workflow/config.yml`. Re-detected `script` and `derived` entries need none (§4.2) |
+| D18 | Run completion is reachable only through `workflow.py complete`, which re-evaluates every gate against current digests and evidence (§5) |
+| D27 | Lease ownership is a token (plus optional live ancestor `host_pid`); heartbeat alone does not revoke a live host-held lease (§5, [recovery](docs/guides/recovery.md)) |
 
 ## 14. Status and known gaps
 
 - **Cursor thin layer (Phase C).** `scripts/build-cursor.sh` regenerates `cursor/.cursor/` from `.claude/` plus `cursor-overrides/` (always-apply rules, stack-pack `.mdc` rules, command skills, readonly `argus`/`qa-tester`, `mcp.json`, `hooks.json`). `install.sh --cursor` copies that tree. Cursor still imports `.claude/agents`, `.claude/skills` and settings hooks; the thin layer is only what Cursor cannot read from `.claude/`. CI runs `build-cursor.sh --check`.
 - **Codex output** is deferred (D7).
 - **Command trust and the security keys are prompt-followed until P2.** The resolver and the effective command set are deterministic, but the guard and `exec.py` that enforce them arrive in P2 (§11).
+- **Workflow runtime (P1c, 0.5.0)** is landed: run store, journal, state machine, reconciliation, `/project-manager` wiring. Spawn admission, round caps, budgets and the `Stop`-hook completion check are P2. Risk tiers beyond P1's raise-only rule, TDD `red` states and workflow types are P3. Write-scope enforcement and isolation are P4.
 - **Large monorepos** can produce a partial profile when the detection budget runs out. The profile records a gap, and `/setup --refresh` runs a full scan.
 - **Deep manifests:** a new manifest deeper than two levels doesn't mark the profile stale; run `/setup --refresh`.

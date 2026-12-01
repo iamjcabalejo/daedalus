@@ -163,9 +163,13 @@ def utc_stamp(now: Optional[float] = None) -> str:
     return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() if now is None else now))
 
 
-def _ensure_ignored(repo: Path) -> None:
+def ensure_backups_ignored(repo: Union[str, Path]) -> None:
     """Keep `.workflow/backups/` out of commits: add `backups/` to `.workflow/.gitignore` once."""
-    gitutil.ensure_ignored(repo, [IGNORE_LINE])
+    gitutil.ensure_ignored(Path(repo), [IGNORE_LINE])
+
+
+def _ensure_ignored(repo: Path) -> None:
+    ensure_backups_ignored(repo)
 
 
 def backup(repo: Union[str, Path], paths: Iterable[Union[str, Path]], stamp: Optional[str] = None) -> Optional[Path]:

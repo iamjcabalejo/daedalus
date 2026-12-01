@@ -19,7 +19,7 @@ A stack-agnostic Plan → Code → Review → QA workflow. It detects each proje
 | `/setup [--refresh \| --print]` | Detect the project's stacks, commands and integrations (read-only), fill gaps from its docs, confirm guessed commands and the ticket system, and write `.workflow/profile.json` (+ `.workflow/config.yml` only for choices you made). The session-start hook keeps the profile fresh automatically |
 | `/feature-plan <slug>` | Write `docs/plans/<slug>.md` with one task block per detected layer, plus a mockup when the UI changes and no design exists |
 | `/apply-ticket <id>` | Read one ticket (Linear, Jira or GitHub Issues) and write a layered plan. Stops after PLAN |
-| `/project-manager <plan-path>` | `implementer` per layer → `test-runner` → `/argus --local` → `qa-tester` when there's a UI; rework until production ready |
+| `/project-manager <plan-path>` | Drive the cycle through `workflow.py` (`init` / `admit` / `finish` / `complete`, plus `--resume` / `--status` / `cancel`); `implementer` per layer → `test-runner` → `/argus --local` → `qa-tester` when there's a UI; rework until `complete` returns ok |
 | `/refine-spec <id>` | Tighten a ticket's spec and save it back. No product code |
 | `/create-ticket` | Create one ticket in the configured system |
 | `/new-task` | Task breakdown only (not the full cycle) |

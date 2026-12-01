@@ -1,6 +1,6 @@
 {
   "name": "daedalus-qa",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Browser QA companion for daedalus: the qa-tester role, the manual-qa skill and /manual-test, with the Playwright MCP server. Install only for projects with a UI.",
   "author": {
     "name": "iamjcabalejo"

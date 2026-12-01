@@ -35,12 +35,17 @@ from typing import Any, Dict, List, Optional, Sequence  # noqa: E402
 
 # The static group table: subcommand group → module (under lib/) → help. Each module provides
 # `add_cli(parser)` and `run_cli(args) -> int`. P1c adds the runtime groups here.
+_RUNTIME = (
+    "init", "admit", "start", "finish", "fail", "block", "transition", "rework",
+    "decide", "external", "complete", "resume", "reconcile", "cancel", "status",
+    "repair", "migrate",
+)
 GROUPS = (
     ("config", "lib.wfconfig", "resolve, explain and read configuration (TL1-TL5)"),
     ("trust", "lib.trust", "list, record and revoke trusted commands"),
-)
+) + tuple((name, "lib.runtime", f"workflow runtime: {name}") for name in _RUNTIME)
 
-EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_CONFIG = 0, 1, 2, 3
+EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_CONFIG, EXIT_INTEGRITY = 0, 1, 2, 3, 4
 
 
 class _UsageError(Exception):
@@ -77,6 +82,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     as_json = "--json" in argv
     from lib.wfconfig import ConfigError, UsageError
+    from lib.runtime import RuntimeErr
 
     try:
         args = _build(argv).parse_args(argv)
@@ -87,6 +93,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (_UsageError, UsageError) as err:
         _report("E_USAGE", str(err), getattr(err, "fix", "run `workflow.py <group> <action> --help`"), as_json)
         return EXIT_USAGE
+    except RuntimeErr as err:
+        _report(err.code, err.message, err.fix, as_json, err.extra)
+        return int(err.exit_code)
     except ConfigError as err:
         _report(err.code, err.message, err.fix, as_json,
                 {"file": err.file, "line": err.line, "col": err.col, "construct": err.construct})

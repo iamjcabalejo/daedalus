@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.usage/1",
+  "title": "Run usage skeleton (daedalus.usage/1)",
+  "description": "usage.json skeleton for a run (P1c AC-1). P2 fills counters from SubagentStop.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run_id", "attempts", "rounds", "tool_calls"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.usage/1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "attempts": {"type": "integer", "minimum": 0},
+    "rounds": {"type": "integer", "minimum": 0},
+    "tool_calls": {"type": "integer", "minimum": 0},
+    "by_step": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {"type": "integer", "minimum": 0},
+          "tool_calls": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

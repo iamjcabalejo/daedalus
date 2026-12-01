@@ -30,3 +30,6 @@ scripts/probes/out/
 bench/results/raw/
 bench/heldout.local/
 bench/.cache/
+
+# Graphify local knowledge graph (generated; do not commit)
+graphify-out/

@@ -1,0 +1,420 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "daedalus-hardening-p2a",
+  "workflow": {
+    "type": "infrastructure",
+    "tier": "critical",
+    "security": "critical",
+    "performance": "none"
+  },
+  "ac": {
+    "format": "table",
+    "columns": [
+      "AC",
+      "Criterion",
+      "Roadmap",
+      "Verification"
+    ],
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "**Capability contracts.** Seven JSON files validate as `daedalus.capability/1` (schema un-DRAFTed and frozen): `project-manager`, `implementer`, `test-runner`, `argus`, `qa-tester`, `tech-stack-researcher`, `technical-writer`. Each matches roadmap §6.6 table (fs write globs, commands, tools, outputs, `enforceable` per `claude-script` and `claude-plugin`). Unknown keywords rejected by the schema subset validator",
+        "extra": {
+          "Roadmap": "R-AC-45",
+          "Verification": "S, U (`U-cap-01`…`-07`)"
+        }
+      },
+      {
+        "id": "AC-2",
+        "text": "**Generation.** `build-plugin.sh` and `install.sh` write each agent's `tools` / `disallowedTools` (and qa-tester's full `tools` list) from its contract. `build-plugin.sh --check` fails if any agent frontmatter drifts from the contract. Script-install agents under `.claude/agents/` are regenerated the same way (or checked identical)",
+        "extra": {
+          "Roadmap": "R-AC-45, R-AC-3",
+          "Verification": "U (`U-cap-gen-01`…`-04`), CI"
+        }
+      },
+      {
+        "id": "AC-3",
+        "text": "**Bash removed.** After generation: argus, qa-tester, tech-stack-researcher have no Bash in `tools` and Bash is in `disallowedTools` (or absent from an explicit allow-list). technical-writer has no Bash unless the hub profile declares a doc-build command (hub does not). Grep test over agents and built `plugins/**`",
+        "extra": {
+          "Roadmap": "R-AC-3, D22",
+          "Verification": "U (`U-cap-nobash-01`), RI dry-run prep"
+        }
+      },
+      {
+        "id": "AC-4",
+        "text": "**Argus bundle precomputes (C-1).** `argus-bundle.sh` gains: declared toolchain / base versions for changed roots; `git log` and `git blame` excerpts for changed files (capped); optional graph summary when a graph exists else `\"graph\": null`. Bundle JSON schema field set documented. `/argus` and project-manager pass the bundle path; argus prompts say \"use the bundle, do not shell\"",
+        "extra": {
+          "Roadmap": "R-AC-3",
+          "Verification": "U (`U-bundle-precompute-01`…`-05`)"
+        }
+      },
+      {
+        "id": "AC-5",
+        "text": "**Parent precomputes for researcher and writer.** `/project-manager` (and `/new-task` / tech-stack flows that spawn them) pass a precomputed profile JSON path and, for the writer, detector + doc-check outputs the parent already ran. Role prompts require reading those files; no Bash",
+        "extra": {
+          "Roadmap": "R-AC-3",
+          "Verification": "U (grep + fixture), OQ"
+        }
+      },
+      {
+        "id": "AC-6",
+        "text": "**qa-tester explicit tools + screenshot handoff.** Contract lists Read, Grep, Glob, Skill, and pinned Playwright MCP tool names accepting both `mcp__…` and `mcp__plugin_…` forms (C-10). Parent moves screenshots into the run-scoped folder (documented; P2b enforces browser scope). Pinning the MCP package version is P2b AC-67; this plan only lists the tool names the contract expects",
+        "extra": {
+          "Roadmap": "R-AC-3, R-AC-45",
+          "Verification": "U (`U-cap-qa-tools-01`)"
+        }
+      },
+      {
+        "id": "AC-7",
+        "text": "**P0 follow-up probes.** Redesigned cases land and are run on script and plugin installs before dependent cells claim [V]: C3 (`maxTurns`), C4 (split `hooks` vs `permissionMode`), I1 (sandbox), L1 `agent` half on S, M1 (WebFetch). Results append to `docs/plans/daedalus-hardening-phase0.md` and fixtures under `scripts/probes/fixtures/`. A failing or skipped probe leaves the matrix cell [C] or [D]",
+        "extra": {
+          "Roadmap": "R-AC-1 (follow-up), R-AC-60",
+          "Verification": "RI"
+        }
+      },
+      {
+        "id": "AC-8",
+        "text": "**Bash-removed dry runs (D22 dynamic).** For each of the four roles, replay a canned brief with Bash removed (headless where possible). Record whether follow-up questions need data the bundle/precompute lacked. Decision: stay on (a), or open a follow-up for (b)/(c) in a rework plan. Count 0.4.0 baseline Bash use per role from existing transcripts or a one-shot baseline arm note (feeds P2c D29)",
+        "extra": {
+          "Roadmap": "R-AC-3, D22, D29",
+          "Verification": "RI, B-note"
+        }
+      },
+      {
+        "id": "AC-9",
+        "text": "**Guarantees matrix.** `scripts/gen-platform-guarantees.py` (or `workflow.py doctor`-adjacent helper) writes `docs/guides/platform-guarantees.md` from contracts + probe result JSON. No cell says *enforced* without a passing probe on that install. Inconclusive P0 cells stay [C]/[D] with case ids. ARCHITECTURE §11, README and `workflow-contract` link to it",
+        "extra": {
+          "Roadmap": "R-AC-60, R-AC-5",
+          "Verification": "U (`U-matrix-01`), D"
+        }
+      },
+      {
+        "id": "AC-10",
+        "text": "**Policy test fixtures from contracts.** For each declared restriction in each contract, emit one deny-oriented fixture stub under `scripts/fixtures/policy/from-contracts/` (consumed by P2b's `test-policy.sh`). Generation is idempotent and checked in CI",
+        "extra": {
+          "Roadmap": "R-AC-45",
+          "Verification": "U (`U-cap-fixtures-01`)"
+        }
+      },
+      {
+        "id": "AC-11",
+        "text": "**Hub hygiene.** `scripts/test-capability.sh` added to `scripts/test-all.sh`; `build-plugin.sh --check`, `check-generic.sh`, `lint-packs.sh` pass; plugins regenerated; docs: ARCHITECTURE §3/§11 (L2 native lists), README safety section, `workflow-contract/SKILL.md` capability section; capability schema description drops \"DRAFT\"",
+        "extra": {
+          "Roadmap": "R-AC-42",
+          "Verification": "CI, D"
+        }
+      },
+      {
+        "id": "AC-12",
+        "text": "**Operational QA** on script and plugin installs (§9), reported in `docs/qa/daedalus-hardening-p2a-qa-N.md`",
+        "extra": {
+          "Roadmap": "R-AC-66",
+          "Verification": "OQ"
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "python",
+        "ci-cd"
+      ],
+      "tasks": [
+        {
+          "id": "T1",
+          "layer": "lib",
+          "title": "Freeze capability.schema.json (drop DRAFT); add seven contract JSON files per section 6.6",
+          "done": false,
+          "files": [
+            ".claude/skills/workflow-artifacts/schemas/capability.schema.json",
+            ".claude/skills/workflow-contract/capabilities/project-manager.json",
+            ".claude/skills/workflow-contract/capabilities/implementer.json",
+            ".claude/skills/workflow-contract/capabilities/test-runner.json",
+            ".claude/skills/workflow-contract/capabilities/argus.json",
+            ".claude/skills/workflow-contract/capabilities/qa-tester.json",
+            ".claude/skills/workflow-contract/capabilities/tech-stack-researcher.json",
+            ".claude/skills/workflow-contract/capabilities/technical-writer.json"
+          ],
+          "ac": [
+            "AC-1"
+          ]
+        },
+        {
+          "id": "T2",
+          "layer": "lib",
+          "title": "Generator library plus CLI hook in build-plugin.sh / install.sh / --check",
+          "done": false,
+          "files": [
+            ".claude/scripts/lib/capabilities.py",
+            "scripts/build-plugin.sh",
+            "install.sh",
+            ".claude/agents/argus.md",
+            ".claude/agents/qa-tester.md",
+            ".claude/agents/tech-stack-researcher.md",
+            ".claude/agents/technical-writer.md",
+            ".claude/agents/implementer.md",
+            ".claude/agents/test-runner.md"
+          ],
+          "ac": [
+            "AC-2",
+            "AC-3",
+            "AC-6"
+          ],
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T3",
+          "layer": "lib",
+          "title": "Extend argus-bundle.sh and argus / project-manager brief text for bundle-only review",
+          "done": false,
+          "files": [
+            ".claude/scripts/argus-bundle.sh",
+            ".claude/commands/argus.md",
+            ".claude/commands/project-manager.md",
+            ".claude/agents/argus.md"
+          ],
+          "ac": [
+            "AC-4"
+          ]
+        },
+        {
+          "id": "T4",
+          "layer": "lib",
+          "title": "Parent precomputes for researcher and writer; update agent prompts",
+          "done": false,
+          "files": [
+            ".claude/commands/project-manager.md",
+            ".claude/agents/tech-stack-researcher.md",
+            ".claude/agents/technical-writer.md"
+          ],
+          "ac": [
+            "AC-5"
+          ]
+        },
+        {
+          "id": "T5",
+          "layer": "lib",
+          "title": "P0 probe case updates and maintainer rerun notes",
+          "done": false,
+          "files": [
+            "scripts/probes/cases/**",
+            "docs/plans/daedalus-hardening-phase0.md"
+          ],
+          "ac": [
+            "AC-7"
+          ]
+        },
+        {
+          "id": "T6",
+          "layer": "lib",
+          "title": "Dry-run harness notes and baseline Bash-count procedure",
+          "done": false,
+          "files": [
+            "docs/plans/daedalus-hardening-phase0.md",
+            "bench/README.md"
+          ],
+          "ac": [
+            "AC-8"
+          ],
+          "depends_on": [
+            "T2",
+            "T3",
+            "T4"
+          ]
+        },
+        {
+          "id": "T7",
+          "layer": "lib",
+          "title": "gen-platform-guarantees plus links from ARCHITECTURE README workflow-contract",
+          "done": false,
+          "files": [
+            ".claude/scripts/gen-platform-guarantees.py",
+            "docs/guides/platform-guarantees.md",
+            "ARCHITECTURE.md",
+            "README.md",
+            ".claude/skills/workflow-contract/SKILL.md"
+          ],
+          "ac": [
+            "AC-9"
+          ],
+          "depends_on": [
+            "T1",
+            "T5"
+          ]
+        },
+        {
+          "id": "T8",
+          "layer": "lib",
+          "title": "Emit policy fixtures from contracts",
+          "done": false,
+          "files": [
+            ".claude/scripts/lib/capabilities.py",
+            "scripts/fixtures/policy/from-contracts/**"
+          ],
+          "ac": [
+            "AC-10"
+          ],
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T9",
+          "layer": "lib",
+          "title": "scripts/test-capability.sh, wire test-all.sh, regenerate plugins",
+          "done": false,
+          "files": [
+            "scripts/test-capability.sh",
+            "scripts/test-all.sh",
+            "plugins/**"
+          ],
+          "ac": [
+            "AC-11"
+          ],
+          "depends_on": [
+            "T1",
+            "T2",
+            "T8"
+          ]
+        },
+        {
+          "id": "T10",
+          "layer": "lib",
+          "title": "Operational QA write-up",
+          "done": false,
+          "files": [
+            "docs/qa/daedalus-hardening-p2a-qa-N.md"
+          ],
+          "ac": [
+            "AC-12"
+          ],
+          "depends_on": [
+            "T2",
+            "T3",
+            "T4",
+            "T7"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/project-manager.json"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/implementer.json"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/test-runner.json"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/argus.json"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/qa-tester.json"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/tech-stack-researcher.json"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/capabilities/technical-writer.json"
+      },
+      {
+        "path": ".claude/scripts/lib/capabilities.py"
+      },
+      {
+        "path": ".claude/scripts/gen-platform-guarantees.py"
+      },
+      {
+        "path": "scripts/test-capability.sh"
+      },
+      {
+        "path": "scripts/fixtures/policy/from-contracts/"
+      },
+      {
+        "path": "docs/guides/platform-guarantees.md"
+      },
+      {
+        "path": "docs/qa/daedalus-hardening-p2a-qa-N.md"
+      }
+    ],
+    "modify": [
+      {
+        "path": ".claude/skills/workflow-artifacts/schemas/capability.schema.json"
+      },
+      {
+        "path": ".claude/agents/argus.md"
+      },
+      {
+        "path": ".claude/agents/qa-tester.md"
+      },
+      {
+        "path": ".claude/agents/tech-stack-researcher.md"
+      },
+      {
+        "path": ".claude/agents/technical-writer.md"
+      },
+      {
+        "path": ".claude/agents/implementer.md"
+      },
+      {
+        "path": ".claude/agents/test-runner.md"
+      },
+      {
+        "path": ".claude/commands/argus.md"
+      },
+      {
+        "path": ".claude/commands/project-manager.md"
+      },
+      {
+        "path": ".claude/commands/manual-test.md"
+      },
+      {
+        "path": ".claude/scripts/argus-bundle.sh"
+      },
+      {
+        "path": "scripts/build-plugin.sh"
+      },
+      {
+        "path": "install.sh"
+      },
+      {
+        "path": "scripts/test-all.sh"
+      },
+      {
+        "path": "scripts/probes/cases/**"
+      },
+      {
+        "path": "docs/plans/daedalus-hardening-phase0.md"
+      },
+      {
+        "path": "ARCHITECTURE.md"
+      },
+      {
+        "path": "README.md"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/SKILL.md"
+      },
+      {
+        "path": "plugins/**",
+        "note": "generated"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "no UI-observable AC; Operational QA (R-AC-66) applies instead"
+  }
+}

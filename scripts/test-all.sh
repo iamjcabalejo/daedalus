@@ -119,6 +119,9 @@ run_check build-cursor scripts/build-cursor.sh --check
 run_check artifacts scripts/test-artifacts.sh
 run_check fingerprint scripts/test-fingerprint.sh
 run_check migrate scripts/test-migrate.sh
+run_check state scripts/test-state.sh
+run_check recovery scripts/test-recovery.sh
+run_check runtime-e2e scripts/test-runtime-e2e.sh
 
 echo "Summary:"
 printf '  %s\n' "${summary[@]}"

@@ -28,7 +28,7 @@ Apply the `token-policy.md` session entry flow first, then enter ASK or PLAN, or
 - **Code:** plan-first; implement only to plan, one layer at a time; run only the commands `workflow.py config commands` reports trusted and not `unsafe` (ask otherwise, or run `/setup`). Pass the plan path and the layer's section, not full dumps. With a graph, `graphify update .` after substantive edits.
 - **Review:** diff-first; findings carry file:line, the fix and the severity. Critical → rework plan `docs/plans/<feature>-rework-N.md`.
 - **Manual QA:** AC-driven only. `qa-tester` opens the exact route in Playwright, runs each UI-observable AC, compares with the mockup, and proves each verdict with a screenshot (the daedalus-qa:manual-qa skill (plugin daedalus-qa)). FAIL → rework plan; BLOCKED (auth, env, data) → ask the user.
-- **Production ready:** every AC covered by tests; the test-runner's checks pass (or failures are shown to be pre-existing); no rule violations; no unresolved high-severity security or data-integrity issue; no Critical review item; Manual QA PASS (or N/A) for every UI-observable AC.
+- **Production ready:** `workflow.py complete` returns ok (it re-checks gates G1–G12). That implies every AC covered by tests; the test-runner's checks pass (or failures are shown to be pre-existing); no rule violations; no unresolved high-severity security or data-integrity issue; no Critical review item; Manual QA PASS (or N/A) for every UI-observable AC. Do not declare production ready from prose alone.
 
 ## Cross-phase
 

@@ -300,7 +300,7 @@ In a plugin install, prefix each with `daedalus:` (`/daedalus:feature-plan`); br
 | `/apply-ticket <id>` | PLAN | Read one ticket (Linear, Jira or GitHub Issues) and write the layered plan |
 | `/refine-spec <id>` | PLAN | Tighten a ticket's spec and save it back |
 | `/create-ticket` | PLAN | File one ticket in the configured system |
-| `/project-manager <plan>` | AGENT | implementer per layer → test-runner → `/argus --local` → qa-tester (UI only) → rework until production ready |
+| `/project-manager <plan>` | AGENT | Drive the cycle through `workflow.py` (`init` / `admit` / `finish` / `complete`; `--resume` / `--status` / `cancel`); implementer per layer → test-runner → `/argus --local` → qa-tester (UI only) → rework until `complete` returns ok |
 | `/scaffold <kind> <name>` | AGENT (Code) | New endpoint, component, job, migration or model in the project's framework, with tests |
 | `/test-gen <target>` | AGENT (Code) | Tests for a file, endpoint, component or job in the detected test framework |
 | `/code-cleanup`, `/code-optimize` | AGENT (Code) | Refactor, or a measure-first performance pass |
@@ -365,7 +365,7 @@ flowchart TD
 
 A committed profile or config file can claim any confidence, so it doesn't decide. `workflow.py config commands --json` reports the effective set: a command is trusted when re-detection from the repo's own files reproduces it, when your trust store (`~/.workflow/trust.json`, outside every repo) holds its digest, or when it comes from your own or your organization's config. Roles run only trusted commands that aren't `unsafe` (deploy, migrate, publish, drop, or anything whose body does those), and ask about the rest. Today roles follow this by prompt; script enforcement arrives in hardening phase P2 ([roadmap](docs/plans/daedalus-hardening-roadmap.md)).
 
-**Upgrading from an earlier version:** committed `user` and confirmed commands, and `commands` overrides in a committed `.workflow/config.yml`, no longer run unasked. Run `/setup` once in each repository to review and trust them; until then the session banner counts them as untrusted. Changing a command's text makes it untrusted again.
+**Upgrading to 0.5.0:** (1) P1a trust prompts — committed `user` / confirmed commands and committed `commands` overrides no longer run unasked; run `/setup` once per repo. (2) P1b plan fences — legacy plans need `artifacts.py adopt` before `workflow.py init`. (3) This run store — `/project-manager` keeps a lease token and drives `init` → `admit` → `finish` → `complete`; interrupted work resumes with `workflow.py resume` ([recovery guide](docs/guides/recovery.md)). Changing a trusted command's text makes it untrusted again.
 
 Details: [docs/guides/trust-and-policy.md](docs/guides/trust-and-policy.md), [ARCHITECTURE.md § Safety model](ARCHITECTURE.md#11-safety-model), and the `project-profile` skill for how roles read the profile.
 

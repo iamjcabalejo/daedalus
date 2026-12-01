@@ -1,0 +1,301 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "daedalus-hardening-p2b",
+  "workflow": {
+    "type": "infrastructure",
+    "tier": "critical",
+    "security": "critical",
+    "performance": "critical"
+  },
+  "ac": {
+    "format": "bullets",
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "`lib/policy.py` loads contracts, resolved config and trust effective commands. Bash classes per roadmap section 6.7. Edit/Write/NotebookEdit confined with realpath. Self-protection paths denied for agents. Spawns/resumes require runtime admission. Untrusted/unsafe commands denied for subagents. Fail closed on missing/corrupt policy or config or unknown role (E_GUARD_* plus fix; unknown role gets read-only). D20: implementer unknown Bash is allow-and-audit. Maps R-AC-2, R-AC-45. Verify: PT, U."
+      },
+      {
+        "id": "AC-2",
+        "text": "`guard.py` registration: PreToolUse matchers Bash, Edit/Write/NotebookEdit, Agent (also parse Task), SendMessage, mcp__.*, WebFetch, WebSearch; onFailure block. Same hooks in script settings.json and plugin hooks/hooks.json. Also UserPromptExpansion, SubagentStop (usage stub plus P2c reservation release), Stop (H2 completion check). Maps R-AC-2. Verify: U, RI."
+      },
+      {
+        "id": "AC-3",
+        "text": "Exit-2 discipline: injected serialization failure ends exit 2; deny prints rule id and fix on stderr; stdout JSON complete/valid; latency p95 at most 100 ms on fixtures (fail only above 2x). Maps R-AC-2, R-AC-4. Verify: PT-exit2-01, U."
+      },
+      {
+        "id": "AC-4",
+        "text": "Decisions deny/ask/allow per section 6.7. Non-interactive ask becomes deny E_NEEDS_HUMAN. Modes warn/off show banner; evidence enforcement field set. Log denies/asks/errors always; protected allows as metadata; never command text or file content. Maps R-AC-2, R-AC-4. Verify: PT, U."
+      },
+      {
+        "id": "AC-5",
+        "text": "AC-58 security suite in test-policy.sh and test-guard.sh: indirect/complex Bash; traversal/symlinks; untrusted config; concurrent role attribution from P0 A2 fixtures; unknown role/missing policy/corrupt config/unknown tool; exit-2; SendMessage unadmitted deny; both MCP name forms; realpath mismatch; bare role on plugin gets read-only. Top 10 also RI probes. Maps R-AC-58. Verify: PT, RI."
+      },
+      {
+        "id": "AC-6",
+        "text": "`exec.py` run root name with optional files: trust.effective_commands; simple argv without shell; shell-required needs trust then bash -c; env allowlist plus exec.env_passthrough; timeout; redacted tail; evidence.write_local intent then outcome; ro git-log/git-blame/git-show validated. test-runner Bash only exec.py plus readonly allowlist. Maps R-AC-62. Verify: test-exec.sh."
+      },
+      {
+        "id": "AC-7",
+        "text": "Playwright pin and browser scope: pin exact @playwright/mcp version in agent frontmatter, .mcp.json and build; changes only via PR. Guard denies browser navigate/open when URL host is not localhost, 127.0.0.1 or configured mockup host. Accept both MCP name forms (C-10). Maps R-AC-67. Verify: U, PT."
+      },
+      {
+        "id": "AC-8",
+        "text": "WebFetch domain policy from config; matcher registered. Until M1 is verified, matrix cell stays conditional or documented-only; tests use recorded fixtures. Maps R-AC-67. Verify: PT."
+      },
+      {
+        "id": "AC-9",
+        "text": "Honest docs: ARCHITECTURE section 11, README, workflow-contract link guarantees matrix; state what remains prompt-only versus exit-2 enforced. Maps R-AC-5. Verify: D."
+      },
+      {
+        "id": "AC-10",
+        "text": "Hub hygiene: test-policy.sh, test-guard.sh, test-exec.sh in test-all.sh; plugins regenerated; install registers hooks last when possible. Maps R-AC-42. Verify: CI."
+      },
+      {
+        "id": "AC-11",
+        "text": "Operational QA including a live guard deny and an exec run on script and plugin installs. Maps R-AC-66. Verify: OQ."
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "python",
+        "ci-cd"
+      ],
+      "tasks": [
+        {
+          "id": "T1",
+          "layer": "lib",
+          "title": "Extend lib/unsafe.py and implement lib/policy.py",
+          "done": false,
+          "files": [
+            ".claude/scripts/lib/unsafe.py",
+            ".claude/scripts/lib/policy.py"
+          ],
+          "ac": [
+            "AC-1"
+          ]
+        },
+        {
+          "id": "T2",
+          "layer": "lib",
+          "title": "guard.py plus hook registration in install/build/settings/hooks.json",
+          "done": false,
+          "files": [
+            ".claude/scripts/guard.py",
+            "install.sh",
+            "scripts/build-plugin.sh",
+            ".claude/settings.json",
+            "plugins/daedalus/hooks/hooks.json"
+          ],
+          "ac": [
+            "AC-2",
+            "AC-3",
+            "AC-4"
+          ],
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T3",
+          "layer": "lib",
+          "title": "exec.py plus evidence.write_local plus test-runner rewrites",
+          "done": false,
+          "files": [
+            ".claude/scripts/exec.py",
+            ".claude/scripts/lib/evidence.py",
+            ".claude/agents/test-runner.md",
+            ".claude/commands/project-manager.md"
+          ],
+          "ac": [
+            "AC-6"
+          ],
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T4",
+          "layer": "lib",
+          "title": "Pin Playwright MCP; browser URL policy; WebFetch policy config keys",
+          "done": false,
+          "files": [
+            ".claude/agents/qa-tester.md",
+            ".mcp.json",
+            "scripts/build-plugin.sh",
+            "templates/workflow-config.example.yml",
+            ".claude/scripts/lib/policy.py"
+          ],
+          "ac": [
+            "AC-7",
+            "AC-8"
+          ],
+          "depends_on": [
+            "T2"
+          ]
+        },
+        {
+          "id": "T5",
+          "layer": "lib",
+          "title": "test-policy.sh, test-guard.sh, test-exec.sh plus fixtures",
+          "done": false,
+          "files": [
+            "scripts/test-policy.sh",
+            "scripts/test-guard.sh",
+            "scripts/test-exec.sh",
+            "scripts/fixtures/policy/**",
+            "scripts/fixtures/guard/**"
+          ],
+          "ac": [
+            "AC-5"
+          ],
+          "depends_on": [
+            "T1",
+            "T2",
+            "T3"
+          ]
+        },
+        {
+          "id": "T6",
+          "layer": "lib",
+          "title": "Docs and matrix cell updates for guard/exec",
+          "done": false,
+          "files": [
+            "ARCHITECTURE.md",
+            "README.md",
+            ".claude/skills/workflow-contract/SKILL.md",
+            "docs/guides/platform-guarantees.md"
+          ],
+          "ac": [
+            "AC-9"
+          ]
+        },
+        {
+          "id": "T7",
+          "layer": "lib",
+          "title": "Wire tests into test-all.sh; regenerate plugins",
+          "done": false,
+          "files": [
+            "scripts/test-all.sh",
+            "plugins/**"
+          ],
+          "ac": [
+            "AC-10"
+          ],
+          "depends_on": [
+            "T5"
+          ]
+        },
+        {
+          "id": "T8",
+          "layer": "lib",
+          "title": "Operational QA",
+          "done": false,
+          "files": [
+            "docs/qa/daedalus-hardening-p2b-qa-N.md"
+          ],
+          "ac": [
+            "AC-11"
+          ],
+          "depends_on": [
+            "T2",
+            "T3",
+            "T4"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [
+      {
+        "path": ".claude/scripts/lib/policy.py"
+      },
+      {
+        "path": ".claude/scripts/guard.py"
+      },
+      {
+        "path": ".claude/scripts/exec.py"
+      },
+      {
+        "path": "scripts/test-policy.sh"
+      },
+      {
+        "path": "scripts/test-guard.sh"
+      },
+      {
+        "path": "scripts/test-exec.sh"
+      },
+      {
+        "path": "scripts/fixtures/guard/"
+      },
+      {
+        "path": "docs/qa/daedalus-hardening-p2b-qa-N.md"
+      }
+    ],
+    "modify": [
+      {
+        "path": ".claude/scripts/lib/unsafe.py"
+      },
+      {
+        "path": ".claude/scripts/lib/evidence.py"
+      },
+      {
+        "path": ".claude/agents/test-runner.md"
+      },
+      {
+        "path": ".claude/agents/qa-tester.md"
+      },
+      {
+        "path": ".claude/commands/project-manager.md"
+      },
+      {
+        "path": ".claude/settings.json"
+      },
+      {
+        "path": "plugins/daedalus/hooks/hooks.json"
+      },
+      {
+        "path": "install.sh"
+      },
+      {
+        "path": "scripts/build-plugin.sh"
+      },
+      {
+        "path": "scripts/test-all.sh"
+      },
+      {
+        "path": "templates/workflow-config.example.yml"
+      },
+      {
+        "path": ".mcp.json"
+      },
+      {
+        "path": "ARCHITECTURE.md"
+      },
+      {
+        "path": "README.md"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/SKILL.md"
+      },
+      {
+        "path": "docs/guides/platform-guarantees.md"
+      },
+      {
+        "path": "plugins/**"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "Operational QA replaces UI Manual QA"
+  }
+}

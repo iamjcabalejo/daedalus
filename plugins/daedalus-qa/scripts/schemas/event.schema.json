@@ -1,0 +1,315 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.event/1",
+  "title": "Journal event (daedalus.event/1)",
+  "description": "One line of events.jsonl (P1c §3.4, AC-12). data holds only ids, codes, digests, counts and repo-relative paths — never source text, prompts, command text or ticket text. Per-type data shapes live under definitions; the runtime validates data against the matching definition.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "event_id", "seq", "ts", "run_id", "step_id", "attempt", "role", "type", "data",
+               "evidence_refs", "prev_digest"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.event/1"},
+    "event_id": {"type": "string", "pattern": "^evt-[0-9]+-[0-9a-f]{8}$"},
+    "seq": {"type": "integer", "minimum": 1},
+    "ts": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "run_id": {"type": "string", "minLength": 1},
+    "step_id": {"type": ["string", "null"]},
+    "attempt": {"type": ["integer", "null"], "minimum": 1},
+    "role": {"type": ["string", "null"]},
+    "agent_id": {"type": ["string", "null"]},
+    "type": {
+      "type": "string",
+      "enum": [
+        "run_initialized", "lease_taken", "step_admitted", "step_started", "role_followup",
+        "step_finished", "step_failed", "step_blocked", "step_interrupted", "step_reconciling",
+        "step_reconciled", "state_transitioned", "rework_attached", "decision_requested",
+        "decision_recorded", "evidence_recorded", "evidence_invalidated", "drift_detected",
+        "baseline_adopted", "external_intent", "external_outcome", "completion_refused",
+        "run_completed", "run_cancelled", "run_migrated", "journal_repaired", "journal_truncated",
+        "state_rebuilt"
+      ]
+    },
+    "data": {"type": "object"},
+    "evidence_refs": {"type": "array", "items": {"type": "string"}},
+    "prev_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "idempotency_key": {"type": ["string", "null"]}
+  },
+  "definitions": {
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "path": {"type": "string", "minLength": 1},
+    "code": {"type": "string", "minLength": 1},
+    "count": {"type": "integer", "minimum": 0},
+    "forbidden_keys_note": {
+      "description": "data must never carry keys: command, prompt, text, body, ticket, source, content, message_text"
+    },
+    "run_initialized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "type", "plan_set_digest", "policy_digest", "commands_digest"],
+      "properties": {
+        "tier": {"type": "string"},
+        "type": {"type": "string"},
+        "plan_set_digest": {"$ref": "#/definitions/digest"},
+        "policy_digest": {"$ref": "#/definitions/digest"},
+        "commands_digest": {"$ref": "#/definitions/digest"},
+        "layers": {"type": "array", "items": {"type": "string"}},
+        "plan_count": {"$ref": "#/definitions/count"}
+      }
+    },
+    "lease_taken": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "host"],
+      "properties": {
+        "reason": {"type": "string", "enum": ["init", "stale", "force", "resume"]},
+        "host": {"type": "string"},
+        "host_pid": {"type": ["integer", "null"]}
+      }
+    },
+    "step_admitted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "input_fingerprint", "write_scope_count"],
+      "properties": {
+        "attempt": {"type": "integer", "minimum": 1},
+        "input_fingerprint": {"$ref": "#/definitions/digest"},
+        "write_scope_count": {"$ref": "#/definitions/count"},
+        "checkpoint": {"type": "string"},
+        "brief_digest": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+        "phase": {"type": "string"}
+      }
+    },
+    "step_started": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agent_id": {"type": ["string", "null"]},
+        "agent_type": {"type": ["string", "null"]}
+      }
+    },
+    "role_followup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_id"],
+      "properties": {
+        "agent_id": {"type": "string"},
+        "errors_count": {"$ref": "#/definitions/count"}
+      }
+    },
+    "step_finished": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "changed_count", "out_of_scope_count", "handoff"],
+      "properties": {
+        "attempt": {"type": "integer", "minimum": 1},
+        "changed_count": {"$ref": "#/definitions/count"},
+        "out_of_scope_count": {"$ref": "#/definitions/count"},
+        "handoff": {"type": "string"},
+        "checkpoint": {"type": "string"},
+        "verdict": {"type": ["string", "null"]},
+        "critical_count": {"type": ["integer", "null"], "minimum": 0},
+        "post_fingerprint": {"$ref": "#/definitions/digest"}
+      }
+    },
+    "step_failed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "code"],
+      "properties": {
+        "attempt": {"type": "integer", "minimum": 1},
+        "code": {"$ref": "#/definitions/code"}
+      }
+    },
+    "step_blocked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "reason"],
+      "properties": {
+        "attempt": {"type": "integer", "minimum": 1},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "step_interrupted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt"],
+      "properties": {"attempt": {"type": "integer", "minimum": 1}}
+    },
+    "step_reconciling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "scenario"],
+      "properties": {
+        "attempt": {"type": "integer", "minimum": 1},
+        "scenario": {"type": "integer", "minimum": 1, "maximum": 9}
+      }
+    },
+    "step_reconciled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "outcome"],
+      "properties": {
+        "attempt": {"type": "integer", "minimum": 1},
+        "outcome": {"type": "string", "minLength": 1},
+        "scenario": {"type": "integer", "minimum": 1, "maximum": 9}
+      }
+    },
+    "state_transitioned": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "event"],
+      "properties": {
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "event": {"type": "string"},
+        "guard": {"type": ["string", "null"]}
+      }
+    },
+    "rework_attached": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plan_digest", "round", "layers"],
+      "properties": {
+        "plan_digest": {"$ref": "#/definitions/digest"},
+        "round": {"type": "integer", "minimum": 1},
+        "layers": {"type": "array", "items": {"type": "string"}},
+        "path": {"$ref": "#/definitions/path"}
+      }
+    },
+    "decision_requested": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "options"],
+      "properties": {
+        "kind": {"type": "string"},
+        "options": {"type": "array", "items": {"type": "string"}},
+        "resume_to": {"type": ["string", "null"]}
+      }
+    },
+    "decision_recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "option"],
+      "properties": {
+        "kind": {"type": "string"},
+        "option": {"type": "string"},
+        "evidence_id": {"type": ["string", "null"]}
+      }
+    },
+    "evidence_recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidence_id", "kind", "class"],
+      "properties": {
+        "evidence_id": {"type": "string"},
+        "kind": {"type": "string"},
+        "class": {"type": "string"}
+      }
+    },
+    "evidence_invalidated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ids", "reason"],
+      "properties": {
+        "ids": {"type": "array", "items": {"type": "string"}},
+        "reason": {"type": "string"}
+      }
+    },
+    "drift_detected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "old", "new"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["plan", "policy", "commands", "source", "version"]},
+        "old": {"type": "string"},
+        "new": {"type": "string"},
+        "paths_count": {"$ref": "#/definitions/count"}
+      }
+    },
+    "baseline_adopted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint"],
+      "properties": {
+        "fingerprint": {"$ref": "#/definitions/digest"},
+        "invalidated_count": {"$ref": "#/definitions/count"}
+      }
+    },
+    "external_intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent_id"],
+      "properties": {
+        "intent_id": {"type": "string"},
+        "descriptor_digest": {"$ref": "#/definitions/digest"}
+      }
+    },
+    "external_outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent_id", "result"],
+      "properties": {
+        "intent_id": {"type": "string"},
+        "result": {"type": "string", "enum": ["ok", "failed", "unknown"]}
+      }
+    },
+    "completion_refused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {"$ref": "#/definitions/code"},
+        "gate": {"type": ["string", "null"]}
+      }
+    },
+    "run_completed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint"],
+      "properties": {"fingerprint": {"$ref": "#/definitions/digest"}}
+    },
+    "run_cancelled": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"reason": {"type": "string"}}
+    },
+    "run_migrated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "from_major", "to_major"],
+      "properties": {
+        "kind": {"type": "string"},
+        "from_major": {"type": "integer", "minimum": 0},
+        "to_major": {"type": "integer", "minimum": 1},
+        "backup": {"type": ["string", "null"]}
+      }
+    },
+    "journal_repaired": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes_truncated"],
+      "properties": {
+        "bytes_truncated": {"$ref": "#/definitions/count"},
+        "torn_path": {"type": "string"}
+      }
+    },
+    "journal_truncated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to_seq"],
+      "properties": {
+        "to_seq": {"type": "integer", "minimum": 0},
+        "backup": {"type": "string"}
+      }
+    },
+    "state_rebuilt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from_seq", "to_seq"],
+      "properties": {
+        "from_seq": {"type": "integer", "minimum": 0},
+        "to_seq": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

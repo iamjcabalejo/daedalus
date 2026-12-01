@@ -625,11 +625,16 @@ def sample(kind: str) -> Dict[str, Any]:
 
 
 class ShippedSchemas(TempCase):
+    # P1c registers run-manifest / run-state / event / usage beside the P1b SHIPPED_KINDS list.
+    RUN_KINDS = ("run-manifest", "run-state", "event", "usage")
+
     def test_U_artifacts_schemas_01_every_kind_has_a_subset_schema_with_its_const(self) -> None:
-        self.assertEqual(sorted(p.name for p in SCHEMAS.glob("*.schema.json")),
-                         sorted(f"{k}.schema.json" for k in artifacts.SHIPPED_KINDS))
+        expected = sorted(f"{k}.schema.json" for k in artifacts.SHIPPED_KINDS + self.RUN_KINDS)
+        self.assertEqual(sorted(p.name for p in SCHEMAS.glob("*.schema.json")), expected)
         self.assertEqual(len(artifacts.SHIPPED_KINDS), 16)
-        for kind in artifacts.SHIPPED_KINDS:
+        from lib import runtime as runtime_lib
+        runtime_lib.ensure_run_kinds()
+        for kind in list(artifacts.SHIPPED_KINDS) + list(self.RUN_KINDS):
             loaded = schemalib.load(SCHEMAS / f"{kind}.schema.json")
             const = loaded.document["properties"]["schema"]["const"]
             self.assertEqual(const, f"daedalus.{kind}/1")
@@ -801,7 +806,7 @@ class Interfaces(TempCase):
             actual = list(inspect.signature(getattr(module, function)).parameters)
             self.assertEqual(actual, params, f"{module_name}.{function}")
         from lib import version
-        self.assertEqual(version.DAEDALUS_VERSION, "0.4.0")
+        self.assertEqual(version.DAEDALUS_VERSION, "0.5.0")
         self.assertEqual(artifacts.qualify_ac("user-profile", "AC-3"), "user-profile:AC-3")
         self.assertEqual(artifacts.qualify_ac("user-profile-rework-1", 2), "user-profile-rework-1:AC-2")
         for bad in (("Bad Slug", "AC-1"), ("ok", "ac1"), ("ok", "AC-x"), ("", "AC-1")):
@@ -1737,7 +1742,7 @@ class PlanAdopt(PlanFiles):
         plans = sorted((HUB / "docs" / "plans").glob("*.md"))
         self.assertTrue(plans)
         before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in plans}
-        clean, listed = [], []
+        clean, listed, fenced = [], [], []
         for path in plans:
             try:
                 report = artifacts.adopt_plan(path)
@@ -1747,14 +1752,18 @@ class PlanAdopt(PlanFiles):
                 self.assertTrue(all(e["message"] and e["code"] == "E_ADOPT_AMBIGUOUS" for e in err.errors), path.name)
                 listed.append(path.name)
                 continue
+            if not report["adopted"] and "already has contract fences" in (report.get("reason") or ""):
+                self.assertTrue(report["dry_run"] and not report["wrote"], path.name)
+                fenced.append(path.name)
+                continue
             self.assertTrue(report["adopted"] and report["dry_run"] and not report["wrote"], path.name)
             self.assertGreater(report["ac"], 0, path.name)
             self.assertGreater(report["tasks"], 0, path.name)
             clean.append(path.name)
-        self.assertEqual(len(clean) + len(listed), len(plans))
-        self.assertGreater(len(clean), 0)                                    # the real 0.4.0 feature plans adopt
-        print(f"\n  plan adopt sweep: {len(clean)} adopt cleanly, {len(listed)} fail with a list "
-              f"(of {len(plans)} files in docs/plans)", file=sys.stderr)
+        self.assertEqual(len(clean) + len(listed) + len(fenced), len(plans))
+        self.assertGreater(len(clean) + len(fenced), 0)  # legacy adopt and/or already-fenced plans
+        print(f"\n  plan adopt sweep: {len(clean)} adopt cleanly, {len(fenced)} already fenced, "
+              f"{len(listed)} fail with a list (of {len(plans)} files in docs/plans)", file=sys.stderr)
         for path in plans:                                                   # a dry run never touches the tree
             self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), before[path], path.name)
         self.assertFalse((HUB / "docs" / "plans" / "daedalus-hardening-p1b.json").exists())

@@ -1,0 +1,70 @@
+{
+  "schema": "daedalus.review/1",
+  "review_id": "iamjcabalejo/daedalus@main:c006deb20518188b72ffb02140d980ae8178c18e+wt-88624a147620",
+  "repo": "iamjcabalejo/daedalus",
+  "branch": "main",
+  "head_sha": "c006deb20518188b72ffb02140d980ae8178c18e",
+  "base_ref": "origin/main",
+  "base_sha": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "merge_base": "472696ff36317883a2c736f0f3e6420aa80ef86b",
+  "scope": "working-tree",
+  "source_fingerprint": {
+    "overall": "sha256:88624a147620c9814c52ee11081324f07724f1ab0482d7ddbeb179dda715f369",
+    "roots": {
+      ".": "sha256:88624a147620c9814c52ee11081324f07724f1ab0482d7ddbeb179dda715f369"
+    }
+  },
+  "claim": {
+    "schema": "daedalus.review-findings/1",
+    "stacks": [
+      "python",
+      "ci-cd",
+      "go",
+      "iac"
+    ],
+    "uncovered": [
+      "scripts/test-recovery.sh"
+    ],
+    "domain": "ticketboat",
+    "ac": {
+      "met": 1,
+      "not_met": 0,
+      "not_visible": 0
+    },
+    "findings": [
+      {
+        "id": "c006deb-5",
+        "severity": "consider",
+        "category": "correctness",
+        "family": "FM-04",
+        "title": "--idempotency-key is accepted but never consulted",
+        "path": ".claude/scripts/lib/runtime.py",
+        "line": 302,
+        "new": false
+      },
+      {
+        "id": "c006deb-6",
+        "severity": "consider",
+        "category": "ownership",
+        "family": "FM-18",
+        "title": "AC-13 timing and most SM-/U-/CR-* matrices remain deferred",
+        "path": "scripts/test-state.sh",
+        "line": 1,
+        "new": false
+      }
+    ],
+    "not_reviewed": [
+      "plugins/**",
+      "cursor/**",
+      "docs/plans/daedalus-hardening-p2*",
+      "scripts/fixtures/**"
+    ],
+    "pack_suggestions": []
+  },
+  "body_path": "docs/reviews/daedalus-main-c006deb-wt-r3.md",
+  "body_sha256": "sha256:80eb5f36206abc12f78c1130487853605d66f80187c6efd43efbd4c22239a11b",
+  "plan_ref": {
+    "path": "docs/plans/daedalus-hardening-p1c-rework-2.md",
+    "plan_digest": "sha256:04118cee8fd4af287712cda4303efae917fef4f52870e6cd3d550ff4662c0e38"
+  }
+}

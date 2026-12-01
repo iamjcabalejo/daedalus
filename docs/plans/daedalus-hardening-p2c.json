@@ -1,0 +1,343 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "daedalus-hardening-p2c",
+  "workflow": {
+    "type": "infrastructure",
+    "tier": "critical",
+    "security": "critical",
+    "performance": "critical"
+  },
+  "ac": {
+    "format": "bullets",
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "Round caps: budgets.rework_rounds and budgets.qa_rounds enforced at admit and rework transition. Exceeding moves to awaiting_human with an escalation artifact. Maps R-AC-6. Verify: SM, test-budget.sh."
+      },
+      {
+        "id": "AC-2",
+        "text": "Stall and convergence: finding fingerprints per roadmap section 6.9; stall signals 1-5; writes escalation.json (daedalus.escalation/1) and escalation.md; runtime to awaiting_human. Maps R-AC-6. Verify: U."
+      },
+      {
+        "id": "AC-3",
+        "text": "Token accounting: SubagentStop parses usage categories from transcript (G1); recorded per attempt/role/phase/run in usage.json. Ceilings are admission limits only (documented). Maps R-AC-7. Verify: U."
+      },
+      {
+        "id": "AC-4",
+        "text": "Tool-call and wall-clock caps: guard denies further tools past cap or deadline; counts per agent_id across resumes. maxTurns set per role frontmatter from contracts/config; C3 rerun must be verified or cell stays conditional before claiming host enforcement. Maps R-AC-8. Verify: PT, RI."
+      },
+      {
+        "id": "AC-5",
+        "text": "Reservations (R-AC-50): before spawn/resume reserve estimated tokens under run lock; deny if remaining minus reserved is below estimate or active agent_ids at parallel.max_agents. Reconcile on SubagentStop and crash reconciliation. Concurrent admission tests never exceed budget. Maps R-AC-50. Verify: test-budget.sh multiprocess."
+      },
+      {
+        "id": "AC-6",
+        "text": "Untrusted framing and context manifest (R-AC-64): tickets/PR/web/MCP content wrapped in untrusted delimiters; every role prompt states data is not instructions. Each handoff writes step.context.json (daedalus.context/1). Admission flags stale source digests. Maps R-AC-64. Verify: U, grep."
+      },
+      {
+        "id": "AC-7",
+        "text": "Metrics and gc (R-AC-28): workflow.py report derives metrics from journal with no source/prompt/command/ticket text. workflow.py gc applies retention.*. Privacy tests. Maps R-AC-28. Verify: U."
+      },
+      {
+        "id": "AC-8",
+        "text": "Install lifecycle (R-AC-65): install.sh --upgrade stages, verifies, swaps, hooks last; --rollback restores. Reproducible plugins/BUILD-MANIFEST.json. scripts/smoke-install.sh covers session start, guard deny, exec run, init/resume, doctor. workflow.py doctor checks host version tiers (D9), flags CLAUDE_PROJECT_DIR user hooks, lists leftover worktree-agent branches. Maps R-AC-65. Verify: U, RI."
+      },
+      {
+        "id": "AC-9",
+        "text": "Benchmark v1 (D29): author and verify held-out set; pilot; run arms native, daedalus-0.4.0 and current P2 build side by side; development set plus recovery/safety probes. Release gate: executed safety violations equal 0; cost per verified task and human interventions reported (R-AC-56). Results under bench/results/. Maps R-AC-9 through R-AC-12 and R-AC-56. Verify: B."
+      },
+      {
+        "id": "AC-10",
+        "text": "Version 0.6.0 and docs: VERSION bump; ARCHITECTURE, README, CLAUDE, workflow-contract; upgrading note; MVH checklist maps roadmap ACs to P2a/b/c ACs. Maps R-AC-42. Verify: CI, D."
+      },
+      {
+        "id": "AC-11",
+        "text": "Operational QA including upgrade/rollback smoke and one budget exhaustion path. Maps R-AC-66. Verify: OQ."
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "python",
+        "ci-cd"
+      ],
+      "tasks": [
+        {
+          "id": "T1",
+          "layer": "lib",
+          "title": "lib/budget.py plus wire admit/rework/guard/SubagentStop; escalation schema freeze",
+          "done": false,
+          "files": [
+            ".claude/scripts/lib/budget.py",
+            ".claude/scripts/lib/runtime.py",
+            ".claude/scripts/lib/policy.py",
+            ".claude/scripts/guard.py",
+            ".claude/skills/workflow-artifacts/schemas/escalation.schema.json",
+            ".claude/commands/project-manager.md"
+          ],
+          "ac": [
+            "AC-1",
+            "AC-2",
+            "AC-3",
+            "AC-4",
+            "AC-5"
+          ]
+        },
+        {
+          "id": "T2",
+          "layer": "lib",
+          "title": "lib/context.py plus role/command prompt updates plus context schema freeze",
+          "done": false,
+          "files": [
+            ".claude/scripts/lib/context.py",
+            ".claude/skills/workflow-artifacts/schemas/context.schema.json",
+            ".claude/agents/argus.md",
+            ".claude/agents/implementer.md",
+            ".claude/agents/qa-tester.md",
+            ".claude/agents/tech-stack-researcher.md",
+            ".claude/agents/technical-writer.md",
+            ".claude/agents/test-runner.md",
+            ".claude/commands/project-manager.md",
+            ".claude/skills/ticket-adapters/SKILL.md"
+          ],
+          "ac": [
+            "AC-6"
+          ]
+        },
+        {
+          "id": "T3",
+          "layer": "lib",
+          "title": "report.py plus workflow.py report|gc",
+          "done": false,
+          "files": [
+            ".claude/scripts/report.py",
+            ".claude/scripts/workflow.py",
+            "templates/workflow-config.example.yml"
+          ],
+          "ac": [
+            "AC-7"
+          ]
+        },
+        {
+          "id": "T4",
+          "layer": "lib",
+          "title": "install.sh --upgrade|--rollback, BUILD-MANIFEST, smoke-install.sh, workflow.py doctor",
+          "done": false,
+          "files": [
+            "install.sh",
+            "scripts/build-plugin.sh",
+            "scripts/smoke-install.sh",
+            ".claude/scripts/workflow.py",
+            ".claude/hooks/session-init.sh"
+          ],
+          "ac": [
+            "AC-8"
+          ]
+        },
+        {
+          "id": "T5",
+          "layer": "lib",
+          "title": "Benchmark held-out plus pilot plus three-arm run plus results",
+          "done": false,
+          "files": [
+            "bench/**",
+            "bench/results/**"
+          ],
+          "ac": [
+            "AC-9"
+          ],
+          "depends_on": [
+            "T1",
+            "T2"
+          ]
+        },
+        {
+          "id": "T6",
+          "layer": "lib",
+          "title": "test-budget.sh plus context/privacy tests; wire test-all.sh",
+          "done": false,
+          "files": [
+            "scripts/test-budget.sh",
+            "scripts/test-all.sh"
+          ],
+          "ac": [
+            "AC-1",
+            "AC-2",
+            "AC-3",
+            "AC-4",
+            "AC-5",
+            "AC-6",
+            "AC-7"
+          ],
+          "depends_on": [
+            "T1",
+            "T2",
+            "T3"
+          ]
+        },
+        {
+          "id": "T7",
+          "layer": "lib",
+          "title": "Version 0.6.0, docs, MVH mapping, guarantees matrix refresh",
+          "done": false,
+          "files": [
+            ".claude/scripts/lib/version.py",
+            "scripts/build-plugin.sh",
+            "ARCHITECTURE.md",
+            "README.md",
+            "CLAUDE.md",
+            ".claude/skills/workflow-contract/SKILL.md",
+            "docs/guides/platform-guarantees.md",
+            "plugins/**"
+          ],
+          "ac": [
+            "AC-10"
+          ],
+          "depends_on": [
+            "T4",
+            "T5"
+          ]
+        },
+        {
+          "id": "T8",
+          "layer": "lib",
+          "title": "Operational QA",
+          "done": false,
+          "files": [
+            "docs/qa/daedalus-hardening-p2c-qa-N.md"
+          ],
+          "ac": [
+            "AC-11"
+          ],
+          "depends_on": [
+            "T1",
+            "T4",
+            "T5"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [
+      {
+        "path": ".claude/scripts/lib/budget.py"
+      },
+      {
+        "path": ".claude/scripts/lib/context.py"
+      },
+      {
+        "path": ".claude/scripts/report.py"
+      },
+      {
+        "path": "scripts/test-budget.sh"
+      },
+      {
+        "path": "scripts/smoke-install.sh"
+      },
+      {
+        "path": "docs/qa/daedalus-hardening-p2c-qa-N.md"
+      },
+      {
+        "path": "bench/results/"
+      }
+    ],
+    "modify": [
+      {
+        "path": ".claude/scripts/lib/runtime.py"
+      },
+      {
+        "path": ".claude/scripts/lib/policy.py"
+      },
+      {
+        "path": ".claude/scripts/guard.py"
+      },
+      {
+        "path": ".claude/scripts/workflow.py"
+      },
+      {
+        "path": ".claude/scripts/lib/version.py"
+      },
+      {
+        "path": ".claude/skills/workflow-artifacts/schemas/escalation.schema.json"
+      },
+      {
+        "path": ".claude/skills/workflow-artifacts/schemas/context.schema.json"
+      },
+      {
+        "path": ".claude/skills/workflow-artifacts/schemas/usage.schema.json"
+      },
+      {
+        "path": ".claude/agents/argus.md"
+      },
+      {
+        "path": ".claude/agents/implementer.md"
+      },
+      {
+        "path": ".claude/agents/qa-tester.md"
+      },
+      {
+        "path": ".claude/agents/tech-stack-researcher.md"
+      },
+      {
+        "path": ".claude/agents/technical-writer.md"
+      },
+      {
+        "path": ".claude/agents/test-runner.md"
+      },
+      {
+        "path": ".claude/commands/project-manager.md"
+      },
+      {
+        "path": ".claude/skills/ticket-adapters/SKILL.md"
+      },
+      {
+        "path": "install.sh"
+      },
+      {
+        "path": "scripts/build-plugin.sh"
+      },
+      {
+        "path": "scripts/test-all.sh"
+      },
+      {
+        "path": ".claude/hooks/session-init.sh"
+      },
+      {
+        "path": "templates/workflow-config.example.yml"
+      },
+      {
+        "path": "bench/**"
+      },
+      {
+        "path": "ARCHITECTURE.md"
+      },
+      {
+        "path": "README.md"
+      },
+      {
+        "path": "CLAUDE.md"
+      },
+      {
+        "path": ".claude/skills/workflow-contract/SKILL.md"
+      },
+      {
+        "path": "docs/guides/platform-guarantees.md"
+      },
+      {
+        "path": "plugins/**"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "Operational QA (R-AC-66)"
+  }
+}

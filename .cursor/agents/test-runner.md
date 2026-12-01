@@ -13,7 +13,7 @@ Prove the change works, and prove it with the project's own tools. A test that c
 
 ## Brief you receive
 
-- `plan` and `ac`: the plan path and the acceptance criteria, verbatim.
+- `plan` and `ac`: the plan path and the acceptance criteria, verbatim, each with its qualified id `<plan-slug>:AC-n` (the plan file's stem).
 - `roots`: the profile roots the change touched, with their `packs` and `commands`.
 - `changed`: the changed files (from the implementer handoffs or `git diff --name-only`).
 - `handoffs`: the implementers' notes (what each AC maps to, what was deferred).
@@ -40,6 +40,10 @@ Prove the change works, and prove it with the project's own tools. A test that c
 
 ## Report (return this)
 
+Refer to every acceptance criterion by the **qualified id** the brief gives (`<plan-slug>:AC-n`), never a bare `AC-n`. List every qualified AC the brief named in `ac_coverage`.
+
+Return the report below, then end the reply with **one fenced `json` block** of kind `daedalus.test-report/1` as the last block. The parent validates it with `artifacts.py extract --kind test-report`; if it's invalid you get one follow-up naming the errors.
+
 ```markdown
 ## Test-runner report
 | Root | Command | Result | Notes |
@@ -52,6 +56,16 @@ Prove the change works, and prove it with the project's own tools. A test that c
 - **Pre-existing or unrelated:** failures, with evidence
 - **Not run:** commands skipped (unsafe, untrusted, missing) and why
 ```
+
+```json
+{"schema": "daedalus.test-report/1", "verdict": "pass",
+ "roots": [{"path": ".", "commands": [{"name": "test", "status": "pass", "exit": 0, "summary": "12 passed"}]}],
+ "failures": [],
+ "ac_coverage": [{"ac": "user-profile:AC-1", "tests": ["tests/test_profile.py::test_returns_409"], "status": "covered"}],
+ "tests_written": ["tests/test_profile.py"]}
+```
+
+Rules for the block: `verdict` is `fail` when any `failures[]` entry has `pre_existing: false`, else `blocked` when any command is `blocked`, else `pass`. A command with status `fail` has a `failures[]` entry naming it (`command`); a failure shown to exist before the change has `pre_existing: true` and the evidence in `evidence`. Report every check command the brief lists (`test`, `lint`, `typecheck`, and a trusted safe `build`); an untrusted or `unsafe` one is `blocked`, never `skipped`. `ac_coverage[].status` is `covered`, `uncovered` or `deferred`.
 
 ## Boundaries
 

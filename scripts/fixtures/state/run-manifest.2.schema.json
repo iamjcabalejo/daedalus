@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "daedalus.run-manifest/2",
+  "title": "Run manifest major 2 (synthetic, tests only)",
+  "description": "Proves the N-1 migrate path for run formats (P1c AC-8). Not shipped as current.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "run_id", "daedalus_version", "format_note"],
+  "properties": {
+    "schema": {"type": "string", "const": "daedalus.run-manifest/2"},
+    "run_id": {"type": "string", "minLength": 1},
+    "daedalus_version": {"type": "string", "minLength": 1},
+    "format_note": {"type": "string", "minLength": 1}
+  }
+}
