@@ -253,7 +253,7 @@ def skip_ephemeral(path: Path) -> bool:
     return path.name == ".DS_Store" or path.suffix == ".pyc" or "__pycache__" in path.parts
 
 def snapshot(base: Path) -> dict[str, tuple[bytes, bool]]:
-    """Compare only Claude plugin outputs (not Cursor plugins under plugins/daedalus-cursor*)."""
+    """Compare only Claude plugin outputs (not Grok Build plugins under plugins/daedalus-grok-build*)."""
     files = {}
     for top in (Path("plugins") / MAIN, Path("plugins") / QA, Path(".claude-plugin")):
         root = base / top
@@ -311,8 +311,8 @@ def main() -> int:
             print(f"{state}: {p}")
         print(f"{len(fresh)} generated files, {len(problems)} out of date" + ("" if not problems else " — run scripts/build-plugin.sh"))
         return 1 if problems else 0
-    # Only remove Claude plugin outputs — Cursor marketplace plugins (daedalus-cursor*) are
-    # owned by scripts/build-cursor.sh and must survive this rebuild.
+    # Only remove Claude plugin outputs — Grok Build marketplace plugins (daedalus-grok-build*) are
+    # owned by scripts/build-grok-build.sh and must survive this rebuild.
     for name in (MAIN, QA):
         shutil.rmtree(hub / "plugins" / name, ignore_errors=True)
     shutil.rmtree(hub / ".claude-plugin", ignore_errors=True)

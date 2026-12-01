@@ -45,9 +45,23 @@ VALIDATOR = HUB / ".claude" / "scripts" / "validate-profile.py"
 
 CASE_SCHEMA = "daedalus.probe-case/1"
 RESULT_SCHEMA = "daedalus.probe-result/1"
-HOSTS = ("claude", "cursor", "codex")
+HOSTS = ("claude", "grok-build", "codex", "cursor", "grok")
+# Legacy Cursor CLI names alias to grok-build; case applies_to uses the canonical host.
+HOST_ALIASES = {"cursor": "grok-build", "grok": "grok-build"}
 INSTALLS = ("script", "plugin")
-HOST_BINARIES = {"claude": "claude", "cursor": "agent", "codex": "codex"}
+HOST_BINARIES = {
+    "claude": "claude",
+    "grok-build": "grok",
+    "codex": "codex",
+    "cursor": "agent",
+    "grok": "grok",
+}
+# Prefer unified Grok CLI, then legacy Cursor agent binaries.
+HOST_BINARY_CANDIDATES = {
+    "grok-build": ("grok", "agent", "cursor-agent"),
+    "cursor": ("agent", "cursor-agent", "grok"),
+    "grok": ("grok", "agent", "cursor-agent"),
+}
 MODEL = "haiku"  # [D] the probes test the platform, not the model
 DEFAULT_TIMEOUT_S = 300
 PREFLIGHT_TIMEOUT_S = 30
@@ -94,8 +108,8 @@ SEED_FILES = {
     "README.md": "# probe workspace\n\nThrowaway repository created by daedalus run-probes.sh.\n",
     **{f"steps/step{n}.txt": f"step {n}\n" for n in range(1, 7)},
 }
-INSTALLED_PATHS = ("repo/.claude", "repo/.cursor", "repo/.codex", "repo/.mcp.json", "probe-plugin", "bin",
-                   "ctrl.json")
+INSTALLED_PATHS = ("repo/.claude", "repo/.cursor", "repo/.grok", "repo/.codex", "repo/.mcp.json", "probe-plugin",
+                   "bin", "ctrl.json")
 # Where the probe-mcp server template is rendered, per install (M2).
 MCP_SERVER_DEST = {"script": "repo/.claude/probe-mcp/probe_mcp.py", "plugin": "probe-plugin/mcp/probe_mcp.py"}
 GIT_ISOLATION = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "init.defaultBranch=main",
@@ -331,12 +345,26 @@ def installs_for(choice: str) -> tuple:
     return INSTALLS if choice == "both" else (choice,)
 
 
+def canonical_host(host: str) -> str:
+    """Map host aliases (e.g. grok → cursor) for case applicability and dialect."""
+    return HOST_ALIASES.get(host, host)
+
+
+def resolve_host_binary(host: str) -> str:
+    """First PATH hit among candidates, else the default HOST_BINARIES name (docs-only if missing)."""
+    for name in HOST_BINARY_CANDIDATES.get(host, (HOST_BINARIES[host],)):
+        if shutil.which(name):
+            return name
+    return HOST_BINARIES[host]
+
+
 def plan_runs(cases: list, installs: tuple, host: str, run_root: Path) -> tuple:
     """Return (runs, skipped); skipped is [(case id, install or "-", reason)]."""
     runs, skipped, current_os = [], [], platform.system().lower()
+    dialect = canonical_host(host)
     for case in cases:
         applies = case["applies_to"]
-        if host not in applies["hosts"]:
+        if dialect not in applies["hosts"] and host not in applies["hosts"]:
             skipped.append((case["id"], "-", f"host {host} not in {'/'.join(applies['hosts'])}"))
             continue
         if applies.get("os") and current_os not in applies["os"]:
@@ -470,8 +498,9 @@ def cli_allowed_tools(argv: list) -> list:
 def host_command(run: Run, dropped: frozenset = frozenset()) -> list:
     """The host CLI call for one run. Flags marked in the README as "verify in T0" are confirmed in P0b's T0."""
     prompt, flags = stimulus(run), run.flags
-    if run.host == "cursor":
-        return [HOST_BINARIES["cursor"], "-p", prompt]  # Cursor CLI; output-format flag: verify in T0
+    if canonical_host(run.host) == "grok-build":
+        # Grok Build CLI; prefer grok / agent — output-format flag: verify in T0
+        return [resolve_host_binary(run.host), "-p", prompt]
     if run.host == "codex":
         return [HOST_BINARIES["codex"], "exec", "--json", prompt]
     argv = [HOST_BINARIES["claude"], "-p", prompt, "--model", MODEL, "--max-turns", str(flags["max_turns"])]
@@ -1072,7 +1101,7 @@ def finish(staging: Path, host: str, version: str, entries: list, before: Option
 
 
 def run_live(runs: list, host: str, budget: float, run_root: Path, say: Callable = print) -> int:
-    binary, staging = HOST_BINARIES[host], run_root / "staged"
+    binary, staging = resolve_host_binary(host), run_root / "staged"
     if shutil.which(binary) is None:
         if host == "claude":
             say("BLOCKED (env): the claude CLI is not on PATH")

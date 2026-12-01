@@ -31,7 +31,7 @@
       "required": ["installs", "hosts"],
       "properties": {
         "installs": {"type": "array", "items": {"type": "string", "enum": ["script", "plugin"]}},
-        "hosts": {"type": "array", "items": {"type": "string", "enum": ["claude", "cursor", "codex"]}},
+        "hosts": {"type": "array", "items": {"type": "string", "enum": ["claude", "grok-build", "codex", "cursor", "grok"]}},
         "os": {"type": "array", "items": {"type": "string", "enum": ["darwin", "linux", "windows"]}}
       }
     },
@@ -61,7 +61,7 @@
         "hook_timeout": {"type": "integer", "description": "Hook timeout in seconds."},
         "on_failure": {"type": ["string", "null"], "description": "Hook onFailure value; null drops the key."},
         "fail_closed": {"type": ["boolean", "null"], "description": "Cursor failClosed; null drops the key."},
-        "dialect": {"type": ["string", "null"], "enum": ["claude", "cursor", "codex", null]}
+        "dialect": {"type": ["string", "null"], "enum": ["claude", "cursor", "codex", "grok-build", null]}
       }
     },
     "ctrl_rule": {

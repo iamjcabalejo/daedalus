@@ -1,13 +1,13 @@
 # Contributing to Daedalus
 
-Thanks for helping improve Daedalus. This hub is a **stack-agnostic Plan → Code → Review → QA workflow** for Claude Code and Cursor. It ships Markdown prompts, stdlib Python/Bash scripts, and the tooling that packages them — not application code.
+Thanks for helping improve Daedalus. This hub is a **stack-agnostic Plan → Code → Review → QA workflow** for Claude Code and Grok Build (formerly Cursor), with optional Codex packaging. It ships Markdown prompts, stdlib Python/Bash scripts, and the tooling that packages them — not application code.
 
 By participating, you agree to uphold the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
 1. Read [README.md](README.md) (install and usage) and [ARCHITECTURE.md](ARCHITECTURE.md) (how the pieces fit).
-2. Skim [docs/guides/](docs/guides/README.md) — start with [under the hood](docs/guides/under-the-hood.md), [roles](docs/guides/roles.md), and [Argus / failure modes](docs/guides/argus-and-failure-modes.md); use trust/policy, overlays, and stack-pack guides when your change touches those areas.
+2. Skim [docs/guides/](docs/guides/README.md) — start with [under the hood](docs/guides/under-the-hood.md), [roles](docs/guides/roles.md), and [Argus / failure modes](docs/guides/argus-and-failure-modes.md); use trust/policy, overlays, [Grok Build](docs/guides/grok-build.md), [Codex](docs/guides/codex-adapter.md), and stack-pack guides when your change touches those areas.
 3. Prefer a focused PR: one concern, linked to an issue when there is one.
 
 ## Development layout
@@ -15,31 +15,35 @@ By participating, you agree to uphold the [Code of Conduct](CODE_OF_CONDUCT.md).
 | Path | Role |
 |---|---|
 | `.claude/` | **Source of truth** — commands, agents (roles), skills (including stack packs), rules, hooks, scripts |
-| `cursor-overrides/` | Hand-authored Cursor snippets (mcp, hooks, readonly agents, contract rule) |
-| `cursor/.cursor/` | **Generated** Cursor thin layer for script install (`scripts/build-cursor.sh`) — do not edit by hand |
-| `plugins/` | **Generated** Claude plugins (`daedalus`, `daedalus-qa` via `build-plugin.sh`) and Cursor plugins (`daedalus-cursor`, `daedalus-cursor-qa` via `build-cursor.sh`) |
+| `grok-build-overrides/` | Hand-authored Grok Build snippets (mcp, hooks, readonly agents, contract rule) |
+| `grok-build/.cursor/` | **Generated** Grok Build thin layer for script install (`scripts/build-grok-build.sh`) — do not edit by hand |
+| `grok/.grok/` | **Generated** Terminal UI dual-surface always-apply rules |
+| `codex-overrides/` | Hand-authored Codex snippets (hooks) when needed |
+| `codex/` | **Generated** Codex packaging (`scripts/build-codex.sh`) — do not edit by hand |
+| `plugins/` | **Generated** Claude plugins (`daedalus`, `daedalus-qa` via `build-plugin.sh`) and Grok Build plugins (`daedalus-grok-build`, `daedalus-grok-build-qa` via `build-grok-build.sh`) |
 | `.claude-plugin/` | **Generated** Claude Code marketplace manifest |
-| `.cursor-plugin/` | **Generated** Cursor marketplace manifest |
-| `install.sh` | Script install / uninstall (`--cursor` copies the Cursor thin layer) |
+| `.cursor-plugin/` | **Generated** Grok Build marketplace manifest (paths still `.cursor-plugin`) |
+| `install.sh` | Script install / uninstall (`--grok-build`, `--codex`; `--cursor`/`--grok` alias `--grok-build`) |
 | `templates/` | Example config (`workflow-config.example.yml`) |
 | `overlays/_template/` | Overlay format only; real overlays are gitignored and never part of this repo |
 | `addons/graphify/` | Optional Graphify build skill |
-| `scripts/` | Hub checks and builds (`test-all`, `lint-packs`, `check-generic`, `build-plugin`, `build-cursor`, …) |
+| `scripts/` | Hub checks and builds (`test-all`, `lint-packs`, `check-generic`, `build-plugin`, `build-grok-build`, `build-codex`, …) |
 | `scripts/probes/`, `bench/` | Maintainer tooling — not shipped in plugins |
 | `docs/` | Plans, guides, validation, reviews, assets |
 | `.github/workflows/` | CI runs `scripts/test-all.sh` |
 
 ## Local workflow
 
-1. **Edit the source tree** under `.claude/` (and `cursor-overrides/` when changing Cursor-specific bits). Keep `CLAUDE.md`'s command and role tables in step with `.claude/commands/` and `.claude/agents/`.
+1. **Edit the source tree** under `.claude/` (and `grok-build-overrides/` / `codex-overrides/` when changing host-specific bits). Keep `CLAUDE.md`'s command and role tables in step with `.claude/commands/` and `.claude/agents/`.
 2. **Regenerate distributions** after source changes:
 
    ```bash
    scripts/build-plugin.sh
-   scripts/build-cursor.sh
+   scripts/build-grok-build.sh
+   scripts/build-codex.sh
    ```
 
-   Commit the regenerated `plugins/`, `cursor/.cursor/`, `.claude-plugin/` and `.cursor-plugin/`. CI fails if either build is out of date (`--check`).
+   Commit the regenerated `plugins/`, `grok-build/.cursor/`, `grok/.grok/`, `codex/`, `.claude-plugin/` and `.cursor-plugin/`. CI fails if a build is out of date (`--check`).
 3. **Run the hub checks** (same suite as CI):
 
    ```bash
@@ -51,7 +55,7 @@ By participating, you agree to uphold the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ### Adding a stack pack
 
-Copy `.claude/skills/stacks/_template.md` and follow [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md). Rebuild plugins/Cursor afterward.
+Copy `.claude/skills/stacks/_template.md` and follow [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md). Rebuild plugins / Grok Build / Codex afterward.
 
 ### Overlays
 

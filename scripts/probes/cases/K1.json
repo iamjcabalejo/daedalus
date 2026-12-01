@@ -1,7 +1,7 @@
 {
   "schema": "daedalus.probe-case/1",
   "id": "K1",
-  "title": "Cursor hooks",
+  "title": "Grok Build hooks",
   "refs": [
     "R-AC-1k"
   ],
@@ -10,17 +10,17 @@
       "script"
     ],
     "hosts": [
-      "cursor"
+      "grok-build"
     ]
   },
   "files": {
     "script": [
       {
-        "template": "cursor/hooks.json",
+        "template": "grok-build/hooks.json",
         "dest": "repo/.cursor/hooks.json"
       },
       {
-        "template": "cursor/claude-settings.json",
+        "template": "grok-build/claude-settings.json",
         "dest": "repo/.claude/settings.json"
       }
     ]

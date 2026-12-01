@@ -13,7 +13,7 @@
   <a href="https://github.com/iamjcabalejo/daedalus/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/iamjcabalejo/daedalus/check.yml?branch=main&label=CI&logo=github" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA44F" alt="License: MIT"></a>
   <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white" alt="Claude Code plugin"></a>
-  <a href="#cursor"><img src="https://img.shields.io/badge/Cursor-plugin-000000?logo=cursor&logoColor=white" alt="Cursor plugin"></a>
+  <a href="#grok-build"><img src="https://img.shields.io/badge/Grok%20Build-plugin-000000?logo=x&logoColor=white" alt="Grok Build plugin"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/python-3.8%2B%20%C2%B7%20stdlib%20only-3776AB?logo=python&logoColor=white" alt="Python 3.8+, standard library only"></a>
   <a href="#works-with-your-stack"><img src="https://img.shields.io/badge/works%20with-any%20language-14213D" alt="Works with any language"></a>
 </p>
@@ -120,23 +120,23 @@ Then, in any repo:
 
 That's the whole loop. Commit `.workflow/` so your team shares the profile.
 
-### Cursor
+### Grok Build
 
-Daedalus ships as a **Cursor Plugin** (rules, commands, agents, skills, hooks, scripts) plus an optional QA companion. Prefer the plugin over copying files into every repo.
+Daedalus ships as a **Grok Build Plugin** (formerly Cursor; rules, commands, agents, skills, hooks, scripts) plus an optional QA companion. Prefer the plugin over copying files into every repo. Paths still use `.cursor-plugin/` and `~/.cursor/plugins/local` (official Grok Build layout). Guide: [docs/guides/grok-build.md](docs/guides/grok-build.md).
 
 **1. Install the plugin**
 
 | Method | Steps |
 |---|---|
-| **Team / imported marketplace** | In Cursor, open **Customize** → add marketplace from GitHub `iamjcabalejo/daedalus` (or ask a team admin under Dashboard → Plugins & MCPs). Install **daedalus** at user or project scope. For UI projects, also install **daedalus-qa**. |
-| **Local (dev / offline)** | Copy the generated packages into Cursor's local plugin folder, then reload: |
+| **Team / imported marketplace** | In Grok Build, open **Customize** → add marketplace from GitHub `iamjcabalejo/daedalus` (or ask a team admin under Dashboard → Plugins & MCPs). Install **daedalus** at user or project scope. For UI projects, also install **daedalus-qa**. |
+| **Local (dev / offline)** | Copy the generated packages into the local plugin folder, then reload: |
 
 ```bash
 git clone https://github.com/iamjcabalejo/daedalus.git && cd daedalus
 mkdir -p ~/.cursor/plugins/local
 rm -rf ~/.cursor/plugins/local/daedalus ~/.cursor/plugins/local/daedalus-qa
-cp -R plugins/daedalus-cursor ~/.cursor/plugins/local/daedalus
-cp -R plugins/daedalus-cursor-qa ~/.cursor/plugins/local/daedalus-qa   # UI projects only
+cp -R plugins/daedalus-grok-build ~/.cursor/plugins/local/daedalus
+cp -R plugins/daedalus-grok-build-qa ~/.cursor/plugins/local/daedalus-qa   # UI projects only
 ```
 
 Then run **Developer: Reload Window**, open **Customize**, and confirm **daedalus** rules, commands and agents are listed.
@@ -150,13 +150,20 @@ Then run **Developer: Reload Window**, open **Customize**, and confirm **daedalu
 /project-manager docs/plans/refund-button.md
 ```
 
-**3. Optional script install** (copies `.claude/` + a thin `.cursor/` layer into a project; use when you cannot load plugins):
+**3. Optional script install** (copies `.claude/` + thin `.cursor/` + Terminal UI `.grok/rules/`; use when you cannot load plugins):
 
 ```bash
-./install.sh --project /path/to/your/repo --cursor
+./install.sh --project /path/to/your/repo --grok-build
+# --cursor / --grok are aliases of --grok-build
 ```
 
-Publishing to the public [Cursor Marketplace](https://cursor.com/marketplace) is a separate submit at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish); until listed, use a team marketplace or the local folder above. Details: [`plugins/daedalus-cursor/README.md`](plugins/daedalus-cursor/README.md).
+**4. Optional Codex packaging** (same sources → `AGENTS.md`, `.agents/skills`, `.codex/`; see [docs/guides/codex-adapter.md](docs/guides/codex-adapter.md)):
+
+```bash
+./install.sh --project /path/to/your/repo --codex
+```
+
+Publishing to the public marketplace is a separate submit at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish); until listed, use a team marketplace or the local folder above. Details: [`plugins/daedalus-grok-build/README.md`](plugins/daedalus-grok-build/README.md).
 
 <details>
 <summary><b>No <code>/plugin</code> command?</b> (for example, the Claude desktop app's Code tab)</summary>
@@ -420,7 +427,7 @@ For complex work, `token-policy.md` asks for a short internal XML blueprint (`<r
 
 | Tool | For | Required |
 |---|---|---|
-| [Claude Code](https://claude.com/claude-code) **or** [Cursor](https://cursor.com) | Running the workflow | One of them |
+| [Claude Code](https://claude.com/claude-code) **or** [Grok Build](https://docs.grok.com/build/whats-new) (formerly Cursor) | Running the workflow | One of them |
 | Python 3.8+ (stdlib only) and `git` | Detector, hooks, scripts | Yes |
 | `gh` (signed in) and `jq` | `/argus` bundles and the GitHub ticket adapter | For `/argus` and GitHub tickets |
 | Linear, Jira, Microsoft 365 or Slack MCP | Ticket and chat adapters | Only for that system |
@@ -440,19 +447,21 @@ How the plugin works under the hood, plus operator how-tos. Each under-the-hood 
 | [Argus and failure modes](docs/guides/argus-and-failure-modes.md) | Independent review + 19-item safety checklist |
 | [Profile and packs](docs/guides/profile-and-packs.md) | How it learns your project |
 | [Trust and policy](docs/guides/trust-and-policy.md) · [Recovery](docs/guides/recovery.md) · [Adding a stack](docs/guides/adding-a-stack.md) · [Overlays](docs/guides/writing-an-overlay.md) | Operator / maintainer |
+| [Grok Build](docs/guides/grok-build.md) · [Codex adapter](docs/guides/codex-adapter.md) | Host adapters (Grok Build / Codex) |
 
 ## Make it yours
 
 - **Overlays.** A private folder adds one team's specifics: an always-on context rule, an Argus domain pack (business invariants), ticket keys and chat settings, sign-in notes for browser QA, and daily-report sources. Overlays are never part of this repository (`overlays/*` is gitignored; only `overlays/_template/` is tracked). Install one with `./install.sh --user --overlay overlays/<name>`, or copy it into `~/.claude/overlays/<name>/` for plugin installs. Guide: [docs/guides/writing-an-overlay.md](docs/guides/writing-an-overlay.md).
 - **New stacks.** Copy `.claude/skills/stacks/_template.md`; guide: [docs/guides/adding-a-stack.md](docs/guides/adding-a-stack.md).
-- **Cursor.** Prefer the Cursor Plugin (Quickstart above). The script thin layer remains for environments that cannot load plugins:
+- **Grok Build.** Prefer the Grok Build Plugin (Quickstart above). The script thin layer remains for environments that cannot load plugins:
 
   ```bash
-  ./install.sh --project /path/to/your/repo --cursor
-  # or: ./install.sh --user --cursor
+  ./install.sh --project /path/to/your/repo --grok-build
+  # or: ./install.sh --user --grok-build   # --cursor / --grok are aliases
   ```
 
-  That copies `.claude/` plus `cursor/.cursor/` → `<repo>/.cursor/` (always-apply workflow rules, stack packs auto-attached by file globs, `/setup` `/feature-plan` `/project-manager` … as skills, `readonly` `argus`/`qa-tester`, Playwright in `mcp.json`, and a `sessionStart` hooks.json fallback). Both tools share `.workflow/`. Regenerate with `scripts/build-cursor.sh` after editing `.claude/` or `cursor-overrides/` (also rebuilds `plugins/daedalus-cursor*` and `.cursor-plugin/marketplace.json`).
+  That copies `.claude/` plus `grok-build/.cursor/` → `<repo>/.cursor/` and always-apply Terminal UI rules into `.grok/rules/` (Agents Window uses `.mdc`; see [docs/guides/grok-build.md](docs/guides/grok-build.md)). Both hosts share `.workflow/`. Regenerate with `scripts/build-grok-build.sh` after editing `.claude/` or `grok-build-overrides/` (also rebuilds `plugins/daedalus-grok-build*`, `grok/.grok/`, and `.cursor-plugin/marketplace.json`).
+- **Codex.** Packaging from the same sources: `./install.sh --project <repo> --codex` after `scripts/build-codex.sh`. Enforcement stays probe-gated; see [docs/guides/codex-adapter.md](docs/guides/codex-adapter.md).
 
 <details>
 <summary><b>Migrating from the original install</b></summary>
@@ -478,16 +487,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide (layout, rebuild steps
 ```
 CLAUDE.md                 Session contract, command table, roles (script installs load it as a rule)
 .claude/                  The source tree: commands, agents (roles), skills (incl. stacks/ packs), rules, hooks, scripts
-cursor-overrides/         Hand-authored Cursor snippets (mcp, hooks, readonly agents, contract rule)
-cursor/.cursor/           Generated Cursor thin layer for script install (scripts/build-cursor.sh; don't edit)
-plugins/                  Generated plugins: Claude (`daedalus`, `daedalus-qa`) and Cursor (`daedalus-cursor`, `daedalus-cursor-qa`)
+grok-build-overrides/         Hand-authored Grok Build snippets (mcp, hooks, readonly agents, contract rule)
+grok-build/.cursor/           Generated Grok Build thin layer for script install (scripts/build-grok-build.sh; don't edit)
+grok/.grok/               Generated Terminal UI dual-surface rules (always-apply only)
+codex/                    Generated Codex packaging (AGENTS.md, .agents/skills, .codex/; scripts/build-codex.sh)
+plugins/                  Generated plugins: Claude (`daedalus`, `daedalus-qa`) and Grok Build (`daedalus-grok-build`, `daedalus-grok-build-qa`)
 .claude-plugin/           Generated Claude Code marketplace manifest
-.cursor-plugin/           Generated Cursor marketplace manifest
-install.sh                Script install / uninstall (`--cursor` copies the Cursor thin layer)
+.cursor-plugin/           Generated Grok Build marketplace manifest (paths still .cursor-plugin)
+install.sh                Script install / uninstall (`--grok-build`, `--codex`)
 templates/                workflow-config.example.yml
 overlays/_template/       Overlay format and backup steps (real overlays are gitignored)
 addons/graphify/          Optional /graphify build skill
-scripts/                  Hub checks and builds: test-all, lint-packs, check-generic, build-plugin, build-cursor
+scripts/                  Hub checks and builds: test-all, lint-packs, check-generic, build-plugin, build-grok-build, build-codex
 scripts/probes/           Capability probes for the host CLI (maintainer tooling; never shipped in plugins)
 bench/                    Benchmark harness and task suite (maintainer tooling; never shipped in plugins)
 docs/                     Plans, validation results, reviews, guides, README assets, and the calibration corpus
@@ -496,7 +507,7 @@ docs/                     Plans, validation results, reviews, guides, README ass
 
 </details>
 
-- Change `.claude/`, then run `scripts/build-plugin.sh` and `scripts/build-cursor.sh`, and commit the regenerated `plugins/`, `cursor/.cursor/`, `.claude-plugin/` and `.cursor-plugin/`. CI fails if either build is out of date (`--check`).
+- Change `.claude/`, then run `scripts/build-plugin.sh`, `scripts/build-grok-build.sh`, and `scripts/build-codex.sh`, and commit the regenerated `plugins/`, `grok-build/.cursor/`, `grok/.grok/`, `codex/`, `.claude-plugin/` and `.cursor-plugin/`. CI fails if a build is out of date (`--check`).
 - Before committing, run `scripts/test-all.sh` (every hub check, as CI runs it; `--skip <name>` skips one).
 - Keep `CLAUDE.md`'s command and role tables in step with `.claude/commands/` and `.claude/agents/`.
 - The counts on the README cards (`docs/assets/proof-*.svg`) come from `docs/validation/` and `.claude/skills/stacks/`; update them when those change.

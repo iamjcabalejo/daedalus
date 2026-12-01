@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/session-init.sh",
+            "timeout": 30,
+            "statusMessage": "Daedalus session init"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -31,4 +31,6 @@ These also open with **In plain English** where it helps.
 | [Adding a stack](adding-a-stack.md) | Author a new pack under `.claude/skills/stacks/` |
 | [Writing an overlay](writing-an-overlay.md) | Team-specific domain packs, tickets, QA auth, chat |
 | [Migrating from the original install](migrating-from-the-original-install.md) | Fixed Ticketboat roles → Daedalus roles and packs |
+| [Grok Build](grok-build.md) | Formerly Cursor: plugin paths, Agents Window vs Terminal UI rules |
+| [Codex adapter](codex-adapter.md) | Packaging (`AGENTS.md`, skills, hooks); enforcement probe-gated |
 | [Benchmarks](benchmarks.md) | Hub `bench/` probes (not shipped in the plugin) |

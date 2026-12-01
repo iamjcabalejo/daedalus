@@ -1,0 +1,26 @@
+{
+  "name": "daedalus",
+  "displayName": "Daedalus",
+  "version": "0.5.0",
+  "description": "Plug-and-play Plan → Code → Review → QA workflow for Grok Build (formerly Cursor): detects each project's stacks and commands into .workflow/profile.json, plans per layer, implements with stack packs, tests with safe commands, and reviews with Argus. Browser QA is the daedalus-qa companion.",
+  "author": {
+    "name": "iamjcabalejo"
+  },
+  "repository": "https://github.com/iamjcabalejo/daedalus",
+  "homepage": "https://github.com/iamjcabalejo/daedalus",
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "planning",
+    "code-review",
+    "testing",
+    "stack-detection",
+    "argus"
+  ],
+  "logo": "assets/logo.png",
+  "rules": "rules",
+  "agents": "agents",
+  "skills": "skills",
+  "commands": "commands",
+  "hooks": "hooks/hooks.json"
+}

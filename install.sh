@@ -2,14 +2,16 @@
 # Script install of the daedalus workflow (plug-and-play Phase 4, AC-12b).
 # Prefer plugin installs when you can:
 #   Claude Code:  /plugin install daedalus --marketplace iamjcabalejo/daedalus
-#   Cursor:       Customize → import marketplace iamjcabalejo/daedalus, or copy
-#                 plugins/daedalus-cursor → ~/.cursor/plugins/local/daedalus (see README)
+#   Grok Build:   Customize → import marketplace iamjcabalejo/daedalus, or copy
+#                 plugins/daedalus-grok-build → ~/.cursor/plugins/local/daedalus (see README)
 #
 #   ./install.sh --user                     install into ~/.claude (every project)
 #   ./install.sh --project <path>           install into <path>/.claude (one project or workspace)
 #   ./install.sh ... --overlay <dir>        also install a private overlay (see overlays/_template/README.md)
 #   ./install.sh ... --addon graphify       also install the optional /graphify build skill
-#   ./install.sh ... --cursor               also install the generated Cursor thin layer (cursor/.cursor/)
+#   ./install.sh ... --grok-build           also install Grok Build thin layer (→ .cursor/) + .grok/rules/
+#   ./install.sh ... --cursor|--grok        aliases of --grok-build
+#   ./install.sh ... --codex                also install generated Codex packaging (codex/ → project root)
 #   ./install.sh ... --prune-legacy         back up and remove files retired from the original install (restored on uninstall)
 #   ./install.sh ... --dry-run              show what would change and stop (the default when not run in a terminal)
 #   ./install.sh ... --yes                  don't ask for confirmation
@@ -65,12 +67,26 @@ def plan_copies(target: Path, args) -> list[tuple[Path, Path]]:
         pairs += [(p, target / "skills" / "graphify" / p.relative_to(src)) for p in sorted(src.rglob("*")) if p.is_file()]
     if args.overlay:
         pairs += overlay_copies(Path(args.overlay).resolve(), target)
-    if args.cursor:
-        cursor = hub / "cursor" / ".cursor"
-        if not cursor.is_dir():
-            sys.exit("--cursor: the Cursor layer isn't built yet (plug-and-play Phase C).")
+    if args.grok_build or args.cursor or args.grok:
+        thin = hub / "grok-build" / ".cursor"
+        if not thin.is_dir():
+            sys.exit("--grok-build: the thin layer isn't built yet (run scripts/build-grok-build.sh).")
+        # Runtime dest stays .cursor/ (official Grok Build project layout).
         dest = (HOME / ".cursor") if args.user else (target.parent / ".cursor")
-        pairs += [(p, dest / p.relative_to(cursor)) for p in sorted(cursor.rglob("*")) if p.is_file()]
+        pairs += [(p, dest / p.relative_to(thin)) for p in sorted(thin.rglob("*")) if p.is_file()]
+        grok = hub / "grok" / ".grok"
+        if grok.is_dir():
+            grok_dest = (HOME / ".grok") if args.user else (target.parent / ".grok")
+            pairs += [(p, grok_dest / p.relative_to(grok)) for p in sorted(grok.rglob("*")) if p.is_file()]
+    if args.codex:
+        if args.user:
+            sys.exit("--codex: Codex packaging is project-scoped only (use --project). It never writes ~/.codex.")
+        codex = hub / "codex"
+        if not codex.is_dir():
+            sys.exit("--codex: the Codex layer isn't built yet (run scripts/build-codex.sh).")
+        # Manifest lives under .claude/; Codex files land at the project root (AGENTS.md, .agents/, .codex/).
+        pairs += [(p, target.parent / p.relative_to(codex)) for p in sorted(codex.rglob("*")) if p.is_file()
+                  and p.name != "README.md"]
     return pairs
 
 def overlay_copies(overlay: Path, target: Path) -> list[tuple[Path, Path]]:
@@ -307,7 +323,14 @@ def main() -> int:
     where.add_argument("--project", metavar="PATH", help="install into PATH/.claude")
     ap.add_argument("--overlay", metavar="DIR", help="also install this overlay folder")
     ap.add_argument("--addon", choices=["graphify"], help="also install an optional add-on")
-    ap.add_argument("--cursor", action="store_true", help="also install the generated Cursor layer")
+    ap.add_argument("--grok-build", dest="grok_build", action="store_true",
+                    help="also install the Grok Build thin layer (.cursor/) and Terminal UI rules (.grok/)")
+    ap.add_argument("--cursor", action="store_true",
+                    help="alias of --grok-build (legacy name)")
+    ap.add_argument("--grok", action="store_true",
+                    help="alias of --grok-build")
+    ap.add_argument("--codex", action="store_true",
+                    help="also install Codex packaging (AGENTS.md, .agents/skills, .codex/; project only)")
     ap.add_argument("--prune-legacy", action="store_true", help="back up and remove files retired from the original install")
     ap.add_argument("--uninstall", action="store_true", help="remove what the manifest says was installed")
     ap.add_argument("--dry-run", action="store_true", help="show the changes and stop")

@@ -8,7 +8,7 @@
   "required": ["schema", "host", "host_version", "generated_at", "entries"],
   "properties": {
     "schema": {"type": "string", "enum": ["daedalus.probe-result/1"]},
-    "host": {"type": "string", "enum": ["claude", "cursor", "codex"]},
+    "host": {"type": "string", "enum": ["claude", "grok-build", "codex", "cursor", "grok"]},
     "host_version": {"type": "string"},
     "generated_at": {"type": "string", "description": "UTC, ISO 8601."},
     "entries": {"type": "array", "items": {"$ref": "#/definitions/entry"}}
@@ -22,7 +22,7 @@
         "case": {"type": "string"},
         "variant": {"type": ["string", "null"]},
         "install": {"type": "string", "enum": ["script", "plugin"]},
-        "host": {"type": "string", "enum": ["claude", "cursor", "codex"]},
+        "host": {"type": "string", "enum": ["claude", "grok-build", "codex", "cursor", "grok"]},
         "host_version": {"type": "string"},
         "os": {"type": "string", "description": "<system>-<release>, for example darwin-24.1.0."},
         "status": {"type": "string", "enum": ["confirmed", "contradicted", "inconclusive", "docs-only"], "description": "docs-only: case K when the Cursor or Codex CLI is missing ([D] in the findings)."},

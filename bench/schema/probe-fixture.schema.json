@@ -8,7 +8,7 @@
   "required": ["schema", "host", "host_version", "install", "case", "event", "seq", "redactions", "payload"],
   "properties": {
     "schema": {"type": "string", "enum": ["daedalus.probe-fixture/1"]},
-    "host": {"type": "string", "enum": ["claude", "cursor", "codex"]},
+    "host": {"type": "string", "enum": ["claude", "grok-build", "codex", "cursor", "grok"]},
     "host_version": {"type": "string"},
     "install": {"type": "string", "enum": ["script", "plugin"]},
     "case": {"type": "string"},

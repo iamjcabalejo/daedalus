@@ -23,7 +23,8 @@ Nothing here ships in a plugin: `scripts/build-plugin.sh` reads only `.claude/`.
 ```bash
 bash scripts/probes/run-probes.sh --case A1 --install both --dry-run          # preview, no model calls
 bash scripts/probes/run-probes.sh --case all --dry-run                        # all Claude Code cases
-bash scripts/probes/run-probes.sh --case K1 --host cursor --dry-run           # Cursor CLI case
+bash scripts/probes/run-probes.sh --case K1 --host grok-build --dry-run       # Grok Build CLI case
+bash scripts/probes/run-probes.sh --case K1 --host cursor --dry-run           # legacy alias → grok-build
 bash scripts/probes/run-probes.sh --case all --install both --budget-usd 15   # live (P0b, maintainer only)
 ```
 
@@ -31,7 +32,7 @@ bash scripts/probes/run-probes.sh --case all --install both --budget-usd 15   # 
 |---|---|---|
 | `--case` | a case id or `all` | required |
 | `--install` | `script`, `plugin`, `both` | `both` |
-| `--host` | `claude`, `cursor`, `codex` | `claude` |
+| `--host` | `claude`, `grok-build`, `codex` (`cursor`/`grok` alias `grok-build`) | `claude` |
 | `--budget-usd` | total for a live run | required unless `--dry-run` |
 | `--dry-run` | print the actions only | off |
 

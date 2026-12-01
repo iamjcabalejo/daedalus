@@ -11,10 +11,10 @@ flowchart LR
     subgraph Hub["This repository (the hub)"]
         SRC[".claude/<br/>single source of truth"]
         BP["scripts/build-plugin.sh"]
-        BC["scripts/build-cursor.sh"]
+        BC["scripts/build-grok-build.sh"]
         INS["install.sh"]
         OUT["plugins/daedalus<br/>plugins/daedalus-qa<br/>.claude-plugin/marketplace.json"]
-        CUR["cursor/.cursor/<br/>thin Cursor layer"]
+        CUR["grok-build/.cursor/<br/>thin Cursor layer"]
         OVL["overlays/&lt;name&gt;/<br/>(private, gitignored)"]
         SRC --> BP --> OUT
         SRC --> BC --> CUR
@@ -24,7 +24,7 @@ flowchart LR
     end
     OUT -->|"/plugin install"| PC["Claude Code plugin cache"]
     INS -->|"--user or --project"| DOT["~/.claude or &lt;project&gt;/.claude"]
-    INS -->|"--cursor"| DOTC[".cursor/ thin layer"]
+    INS -->|"--grok-build"| DOTC[".cursor/ thin layer"]
     PC --> S["Session in a target project"]
     DOT --> S
     DOTC --> S
@@ -34,7 +34,7 @@ flowchart LR
 
 The design rests on three ideas.
 
-1. **One source tree, multiple distributions.** Everything is written once, under `.claude/`. The Claude Code plugin, the Cursor Plugin (`plugins/daedalus-cursor*`) and the Cursor thin layer are generated from it; the script install copies the thin layer, so no output is edited by hand.
+1. **One source tree, multiple distributions.** Everything is written once, under `.claude/`. The Claude Code plugin, the Grok Build Plugin (`plugins/daedalus-grok-build*`), the Grok Build thin layer / Terminal UI rules, and Codex packaging are generated from it; the script install copies those trees, so no output is edited by hand.
 2. **Facts are detected, not configured.** A read-only detector writes each target project's roots, layers, stack packs and commands to `.workflow/profile.json`. No prompt hard-codes a stack: prompts read the profile and load the matching packs.
 3. **Prompts are the program; scripts are the guardrails.** Behavior lives in Markdown: commands orchestrate, roles do the work, skills hold knowledge and rules hold the always-on contract. Scripts do only the jobs that have to be deterministic: detection, validation, building review bundles, packaging, installing, and the hub's own CI checks.
 
@@ -398,7 +398,7 @@ The build reads only files that are tracked, or new and not ignored (`git ls-fil
 - **Merges hooks** into `settings.json` without touching other entries. It replaces older entries that point at its own `hooks/session-init.sh` or `hooks/audit.sh`, using absolute paths for `--user` and `${CLAUDE_PROJECT_DIR}` for `--project`.
 - **Backs up** every file it would overwrite and records each change in `<.claude>/.daedalus-install-manifest.json`. `--uninstall` removes exactly what that manifest lists and restores the backups.
 - **Asks first:** it defaults to a dry run when not attached to a terminal, shows the changes, and asks for confirmation (`--yes` skips the question).
-- **Options:** `--overlay <dir>` (§9), `--addon graphify`, `--prune-legacy` (backs up and removes files from the original backend/frontend-role install), and `--cursor` (also copies `cursor/.cursor/` into the project or `~/.cursor/`).
+- **Options:** `--overlay <dir>` (§9), `--addon graphify`, `--prune-legacy` (backs up and removes files from the original backend/frontend-role install), and `--grok-build` (also copies `grok-build/.cursor/` into the project or `~/.cursor/`, plus `.grok/rules/`; `--cursor`/`--grok` are aliases).
 
 ### 8.3 Names per install type
 
@@ -477,11 +477,11 @@ D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and
 |---|---|
 | D1 | Ship two ways: a Claude Code plugin and `install.sh` |
 | D2 | Org-specific content lives in a gitignored overlay; only the template is tracked |
-| D3 | Cursor parity through a thin generated layer on top of what Cursor already imports from `.claude/`; profile and config live in the tool-neutral `.workflow/` |
+| D3 | Grok Build (formerly Cursor) parity through a thin generated layer on top of what the host already imports from `.claude/`; profile and config live in the tool-neutral `.workflow/`; Terminal UI dual-surface rules under `.grok/rules/` |
 | D4 | The code graph is an optional accelerator (`graph: auto`) |
 | D5 | Target repos commit `.workflow/profile.json` and `.workflow/config.yml`; personal overrides go in `~/.workflow/config.yml` |
 | D6 | Generic roles `implementer` and `test-runner` replace the fixed backend and frontend roles |
-| D7 | Codex output from the same sources is deferred |
+| D7 | Codex **packaging** ships from the same sources (`scripts/build-codex.sh`); **enforcement** parity stays deferred until probes (K2) confirm hooks / exec-policy |
 | D8 | Browser QA ships as the companion plugin `daedalus-qa`, so Playwright starts only where it's needed |
 | D10 | Scripts write evidence **bound to the source, plan, policy, command and test digests**, with an evidence class (`claim`, `local`, `ci`, `human`); a tree hash alone would invalidate on any edit and miss policy changes (§2.4, the `workflow-artifacts` skill) |
 | D11 | Stdlib only: a strict YAML subset reader **and a documented JSON Schema subset that rejects unknown keywords** when a schema loads, so a schema can't look validated and not be (§2.4) |
@@ -493,11 +493,12 @@ D1–D8 are summarized from §11 of the [plug-and-play plan](docs/plans/plug-and
 
 ## 14. Status and known gaps
 
-- **Cursor distributions (Phase C + Cursor Plugins).** `scripts/build-cursor.sh` regenerates:
-  - `cursor/.cursor/` — thin layer for `install.sh --cursor` (always-apply rules, stack-pack `.mdc` rules, command skills, readonly `argus`/`qa-tester`, `mcp.json`, `hooks.json`). Cursor still imports `.claude/` when that tree is present; the thin layer is only what Cursor cannot read from `.claude/`.
-  - `plugins/daedalus-cursor/` and `plugins/daedalus-cursor-qa/` — self-contained **Cursor Plugins** (`.cursor-plugin/plugin.json`, rules, agents, commands, skills, hooks with `${CURSOR_PLUGIN_ROOT}`, scripts). Repo-root `.cursor-plugin/marketplace.json` lists both for Customize / team marketplaces.
-  CI runs `build-cursor.sh --check`.
-- **Codex output** is deferred (D7).
+- **Grok Build distributions (Phase C + Grok Build Plugins).** `scripts/build-grok-build.sh` regenerates:
+  - `grok-build/.cursor/` — thin layer for `install.sh --grok-build` (aliases `--cursor` / `--grok`; always-apply rules, stack-pack `.mdc` rules, command skills, readonly `argus`/`qa-tester`, `mcp.json`, `hooks.json`). Install destination remains project `.cursor/` (official Grok Build layout). The Agents Window still imports `.claude/` when that tree is present; the thin layer is only what it cannot read from `.claude/`.
+  - `grok/.grok/rules/*.md` — Terminal UI dual-surface always-apply rules (TUI does not read `.mdc`).
+  - `plugins/daedalus-grok-build/` and `plugins/daedalus-grok-build-qa/` — self-contained **Grok Build Plugins** (`.cursor-plugin/plugin.json`, rules, agents, commands, skills, hooks with `${CURSOR_PLUGIN_ROOT}`, scripts). Repo-root `.cursor-plugin/marketplace.json` lists both for Customize / team marketplaces. Runtime paths keep `.cursor*` where the host requires them.
+  CI runs `build-grok-build.sh --check`. Guide: [docs/guides/grok-build.md](docs/guides/grok-build.md).
+- **Codex packaging** (`scripts/build-codex.sh` → `codex/`; `install.sh --codex`). Ships `AGENTS.md`, `.agents/skills`, `.codex/hooks.json`. Enforcement remains deferred until K2 probes confirm (D7). Guide: [docs/guides/codex-adapter.md](docs/guides/codex-adapter.md).
 - **Command trust and the security keys are prompt-followed until P2.** The resolver and the effective command set are deterministic, but the guard and `exec.py` that enforce them arrive in P2 (§11).
 - **Workflow runtime (P1c, 0.5.0)** is landed: run store, journal, state machine, reconciliation, `/project-manager` wiring. Spawn admission, round caps, budgets and the `Stop`-hook completion check are P2. Risk tiers beyond P1's raise-only rule, TDD `red` states and workflow types are P3. Write-scope enforcement and isolation are P4.
 - **Large monorepos** can produce a partial profile when the detection budget runs out. The profile records a gap, and `/setup --refresh` runs a full scan.

@@ -1,0 +1,209 @@
+{
+  "schema": "daedalus.plan/1",
+  "slug": "grok-build-codex-adapters",
+  "workflow": {
+    "type": "infrastructure",
+    "tier": "standard",
+    "security": "none",
+    "performance": "none"
+  },
+  "ac": {
+    "format": "bullets",
+    "items": [
+      {
+        "id": "AC-1",
+        "text": "User-facing docs and plugin marketplace strings say Grok Build; install paths still `.cursor*` / `daedalus-cursor*`."
+      },
+      {
+        "id": "AC-2",
+        "text": "`build-cursor.sh` emits dual-surface `.grok/rules/*.md` for always-apply contract rules; `--check` and install copy them."
+      },
+      {
+        "id": "AC-3",
+        "text": "Plugin/hooks/mcp generation matches current Grok Build plugin reference (`${CURSOR_PLUGIN_ROOT}`, `.cursor-plugin` layout)."
+      },
+      {
+        "id": "AC-4",
+        "text": "`build-codex.sh` generates `AGENTS.md`, `.agents/skills`, `.codex/hooks.json`; `install.sh --codex` installs them; CI `--check` fails on drift."
+      },
+      {
+        "id": "AC-5",
+        "text": "Codex/Grok guide documents spike limits; ARCHITECTURE D7/D3 updated; no false enforced claims without probes."
+      },
+      {
+        "id": "AC-6",
+        "text": "Probe harness accepts `grok` as Cursor-dialect alias; K1/K2 remain docs-only until CLIs are available."
+      }
+    ]
+  },
+  "layers": [
+    {
+      "layer": "lib",
+      "roots": [
+        "."
+      ],
+      "packs": [
+        "ci-cd",
+        "python"
+      ],
+      "tasks": [
+        {
+          "id": "T1",
+          "layer": "lib",
+          "title": "Dual-surface Grok rules + rebrand in build-cursor and docs",
+          "done": false,
+          "files": [
+            "scripts/build-cursor.sh",
+            "install.sh",
+            "cursor-overrides/workflow-contract.mdc",
+            "README.md",
+            "ARCHITECTURE.md",
+            "CONTRIBUTING.md",
+            "docs/guides/grok-build.md",
+            "grok/.grok/"
+          ],
+          "ac": [
+            "AC-1",
+            "AC-2",
+            "AC-3"
+          ]
+        },
+        {
+          "id": "T2",
+          "layer": "lib",
+          "title": "Codex packaging generator, install flag, spike guide",
+          "done": false,
+          "files": [
+            "scripts/build-codex.sh",
+            "codex-overrides/",
+            "codex/",
+            "install.sh",
+            "docs/guides/codex-adapter.md",
+            "ARCHITECTURE.md",
+            "scripts/test-all.sh",
+            "CONTRIBUTING.md"
+          ],
+          "ac": [
+            "AC-4",
+            "AC-5"
+          ],
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T3",
+          "layer": "lib",
+          "title": "Probe grok host alias and hub checks",
+          "done": false,
+          "files": [
+            "scripts/probes/probelib.py",
+            "scripts/probes/run-probes.sh",
+            "scripts/probes/redact.py",
+            "scripts/probes/README.md",
+            "scripts/test-probes.sh"
+          ],
+          "ac": [
+            "AC-6"
+          ],
+          "depends_on": [
+            "T1",
+            "T2"
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "create": [
+      {
+        "path": "docs/plans/grok-build-codex-adapters.md",
+        "note": "this plan"
+      },
+      {
+        "path": "docs/guides/grok-build.md",
+        "note": "Agents Window vs Terminal UI"
+      },
+      {
+        "path": "docs/guides/codex-adapter.md",
+        "note": "packaging vs enforcement spike"
+      },
+      {
+        "path": "grok/.grok/rules/",
+        "note": "generated TUI dual-surface rules"
+      },
+      {
+        "path": "codex/",
+        "note": "generated Codex packaging tree"
+      },
+      {
+        "path": "codex-overrides/",
+        "note": "hand-authored Codex snippets when needed"
+      },
+      {
+        "path": "scripts/build-codex.sh",
+        "note": "Codex generator + `--check`"
+      }
+    ],
+    "modify": [
+      {
+        "path": "scripts/build-cursor.sh",
+        "note": "emit `grok/.grok/rules`, Grok Build marketplace copy"
+      },
+      {
+        "path": "install.sh",
+        "note": "`--grok` alias, copy `.grok/`, `--codex`"
+      },
+      {
+        "path": "scripts/test-all.sh",
+        "note": "`build-codex --check`"
+      },
+      {
+        "path": "scripts/probes/probelib.py",
+        "note": "`grok` host alias"
+      },
+      {
+        "path": "scripts/probes/run-probes.sh",
+        "note": "host help text"
+      },
+      {
+        "path": "scripts/probes/redact.py",
+        "note": "host choices"
+      },
+      {
+        "path": "scripts/probes/README.md",
+        "note": "grok host"
+      },
+      {
+        "path": "scripts/test-probes.sh",
+        "note": "grok dry-run coverage"
+      },
+      {
+        "path": "README.md",
+        "note": "Grok Build section"
+      },
+      {
+        "path": "ARCHITECTURE.md",
+        "note": "D3/D7 and status"
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "note": "rebuild steps"
+      },
+      {
+        "path": "cursor-overrides/workflow-contract.mdc",
+        "note": "Grok Build wording"
+      },
+      {
+        "path": "cursor-overrides/README.md",
+        "note": "dual-surface note"
+      }
+    ],
+    "delete": []
+  },
+  "manual_qa": {
+    "cases": [],
+    "applicable": false,
+    "reason": "no UI-observable AC"
+  }
+}

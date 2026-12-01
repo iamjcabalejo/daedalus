@@ -4,21 +4,21 @@
     "name": "iamjcabalejo"
   },
   "metadata": {
-    "description": "Daedalus plug-and-play Plan → Code → Review → QA workflow for Cursor, plus the browser-QA companion.",
+    "description": "Daedalus plug-and-play Plan → Code → Review → QA workflow for Grok Build (formerly Cursor), plus the browser-QA companion.",
     "version": "0.5.0"
   },
   "plugins": [
     {
       "name": "daedalus",
-      "source": "./plugins/daedalus-cursor",
-      "description": "Plug-and-play Plan → Code → Review → QA workflow for Cursor: detects each project's stacks and commands into .workflow/profile.json, plans per layer, implements with stack packs, tests with safe commands, and reviews with Argus. Browser QA is the daedalus-qa companion.",
-      "logo": "./plugins/daedalus-cursor/assets/logo.png"
+      "source": "./plugins/daedalus-grok-build",
+      "description": "Plug-and-play Plan → Code → Review → QA workflow for Grok Build (formerly Cursor): detects each project's stacks and commands into .workflow/profile.json, plans per layer, implements with stack packs, tests with safe commands, and reviews with Argus. Browser QA is the daedalus-qa companion.",
+      "logo": "./plugins/daedalus-grok-build/assets/logo.png"
     },
     {
       "name": "daedalus-qa",
-      "source": "./plugins/daedalus-cursor-qa",
-      "description": "Browser QA companion for daedalus on Cursor: the qa-tester role, the manual-qa skill and /manual-test, with the Playwright MCP server. Install only for projects with a UI.",
-      "logo": "./plugins/daedalus-cursor-qa/assets/logo.png"
+      "source": "./plugins/daedalus-grok-build-qa",
+      "description": "Browser QA companion for daedalus on Grok Build: the qa-tester role, the manual-qa skill and /manual-test, with the Playwright MCP server. Install only for projects with a UI.",
+      "logo": "./plugins/daedalus-grok-build-qa/assets/logo.png"
     }
   ]
 }

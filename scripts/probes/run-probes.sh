@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capability probes for host hooks, agents and install types (plan P0 §3.2-§3.3; AC-1, AC-2, AC-3).
 #
-#   scripts/probes/run-probes.sh --case <id>|all [--install script|plugin|both] [--host claude|cursor|codex]
+#   scripts/probes/run-probes.sh --case <id>|all [--install script|plugin|both] [--host claude|grok-build|codex|cursor|grok]
 #                                [--budget-usd N] [--dry-run]
 #
 # Each run gets a fresh throwaway git repo under $TMPDIR/daedalus-probes/<UTC-ts>/<case>[.<variant>]/<install>/ and
@@ -63,14 +63,15 @@ def print_plan(runs: list, skipped: list, cases: list, args: argparse.Namespace,
 
 
 def print_preflight(host: str) -> None:
-    binary = lib.HOST_BINARIES[host]
+    binary = lib.resolve_host_binary(host)
     if host == "claude":
         required = ", ".join(lib.REQUIRED_FLAGS["claude"])
         optional = ", ".join(lib.OPTIONAL_FLAGS["claude"])
         print(f"preflight: would check `{binary}` on PATH (missing: BLOCKED), run `{binary} --version` and "
               f"`{binary} --help` (required: {required}; optional, with fallbacks: {optional})")
     else:
-        print(f"preflight: would check `{binary}` on PATH; when it is missing every run is recorded as "
+        alias = f" (dialect {lib.canonical_host(host)})" if host in lib.HOST_ALIASES else ""
+        print(f"preflight: would check `{binary}` on PATH{alias}; when it is missing every run is recorded as "
               "docs-only [D]; signed-in state and flags: verify in T0")
     user_files = ", ".join(f"~/{rel}" for rel in isolation.USER_SCOPE_FILES)
     listing = " and the output of `claude plugin list`" if host == "claude" else ""

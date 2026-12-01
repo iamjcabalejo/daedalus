@@ -518,7 +518,7 @@ class CaseTests(unittest.TestCase):
         for cid, case in self.cases.items():
             applies = case["applies_to"]
             if cid in ("K1", "K2"):
-                self.assertEqual(applies["hosts"], ["cursor"] if cid == "K1" else ["codex"])
+                self.assertEqual(applies["hosts"], ["grok-build"] if cid == "K1" else ["codex"])
             elif cid == "N1":
                 self.assertEqual(applies["installs"], ["plugin"])  # S+P together: one plugin run with both agents
             else:
@@ -547,7 +547,10 @@ class CaseTests(unittest.TestCase):
     def test_every_run_renders_valid_files_without_leftover_tokens(self) -> None:
         root = Path(tempfile.gettempdir()) / "unused" / "daedalus-probes" / "ts"
         total = 0
+        # Skip host aliases (grok → cursor): same case set as the canonical dialect.
         for host in lib.HOSTS:
+            if host in lib.HOST_ALIASES:
+                continue
             runs, _ = lib.plan_runs(list(self.cases.values()), lib.INSTALLS, host, root)
             for run in runs:
                 for action in lib.build_actions(run, "0", root / "staged"):
@@ -559,6 +562,10 @@ class CaseTests(unittest.TestCase):
                         self.assertNotIn("{{", " ".join(action.params["argv"]))
                 total += 1
         self.assertEqual(total, 70)
+        gb_k1, _ = lib.plan_runs([self.cases["K1"]], lib.INSTALLS, "grok-build", root)
+        alias_k1, _ = lib.plan_runs([self.cases["K1"]], lib.INSTALLS, "cursor", root)
+        self.assertEqual(len(gb_k1), len(alias_k1))
+        self.assertGreater(len(gb_k1), 0)
 
     def test_validate_case_rejects_bad_definitions(self) -> None:
         good = json.loads((lib.CASES_DIR / "A1.json").read_text())
@@ -647,7 +654,7 @@ class DryRunTests(TempDirCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.sentinel = self.tmp / "host-was-called"
-        for name in ("claude", "agent", "codex"):
+        for name in ("claude", "agent", "codex", "grok"):
             fake = self.bin / name
             fake.write_text(f"#!/bin/sh\ntouch {shlex.quote(str(self.sentinel))}\n")
             fake.chmod(0o755)
@@ -710,17 +717,22 @@ class DryRunTests(TempDirCase):
         done = self.dry("--case", "all")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("plan: 65 run(s) from 30 case(s)", done.stdout)
-        self.assertIn("skip K1 (-): host claude not in cursor", done.stdout)
+        self.assertIn("skip K1 (-): host claude not in grok-build", done.stdout)
         self.assertIn("skip N1 (script): install type does not apply", done.stdout)
         self.assertEqual(done.stdout.count("\nrun "), 65)
         self.assert_no_side_effects()
 
     def test_cursor_and_codex_commands(self) -> None:
-        cursor = self.dry("--case", "K1", "--host", "cursor")
-        self.assertEqual(cursor.returncode, 0, cursor.stderr)
-        self.assertIn("plan: 3 run(s)", cursor.stdout)
-        self.assertIn("agent -p", cursor.stdout)
-        self.assertIn("docs-only [D]", cursor.stdout)
+        gb = self.dry("--case", "K1", "--host", "grok-build")
+        self.assertEqual(gb.returncode, 0, gb.stderr)
+        self.assertIn("plan: 3 run(s)", gb.stdout)
+        self.assertRegex(gb.stdout, r"(grok|agent|cursor-agent) -p")
+        self.assertIn("docs-only [D]", gb.stdout)
+        # Legacy host aliases resolve to the same Grok Build dialect.
+        for alias in ("cursor", "grok"):
+            done = self.dry("--case", "K1", "--host", alias)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("plan: 3 run(s)", done.stdout)
         codex = self.dry("--case", "K2", "--host", "codex")
         self.assertIn("codex exec --json", codex.stdout)
         self.assert_no_side_effects()
@@ -774,8 +786,8 @@ class DryRunTests(TempDirCase):
         before = isolation.snapshot(HUB, home)
         env = dict(os.environ, HOME=str(home), TMPDIR=str(self.tmpdir),
                    PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}")
-        for args in (("--case", "all", "--install", "both"), ("--case", "K1", "--host", "cursor"),
-                     ("--case", "K2", "--host", "codex")):
+        for args in (("--case", "all", "--install", "both"), ("--case", "K1", "--host", "grok-build"),
+                     ("--case", "K1", "--host", "cursor"), ("--case", "K2", "--host", "codex")):
             done = subprocess.run(["bash", str(RUNNER), "--dry-run", *args], capture_output=True, text=True,
                                   env=env, timeout=120)
             self.assertEqual(done.returncode, 0, done.stderr)

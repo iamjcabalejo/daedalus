@@ -524,7 +524,7 @@ def main(argv: list) -> int:
     c = sub.add_parser("capture", help="redact one capture into fixtures")
     c.add_argument("--raw-dir", required=True)
     c.add_argument("--dest", required=True)
-    c.add_argument("--host", required=True, choices=("claude", "cursor", "codex"))
+    c.add_argument("--host", required=True, choices=("claude", "grok-build", "codex", "cursor", "grok"))
     c.add_argument("--host-version", required=True)
     c.add_argument("--case", required=True)
     c.add_argument("--install", required=True, choices=("script", "plugin"))
