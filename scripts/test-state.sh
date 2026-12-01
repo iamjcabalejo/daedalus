@@ -503,9 +503,9 @@ class PmWiring(unittest.TestCase):
         paths = [
             HUB / ".claude" / "commands" / "project-manager.md",
             HUB / ".cursor" / "skills" / "project-manager" / "SKILL.md",
-            HUB / "cursor" / ".cursor" / "skills" / "project-manager" / "SKILL.md",
+            HUB / "grok-build" / ".cursor" / "skills" / "project-manager" / "SKILL.md",
             HUB / ".cursor" / "rules" / "workflow" / "compounding-dev-cycle.mdc",
-            HUB / "cursor" / ".cursor" / "rules" / "workflow" / "compounding-dev-cycle.mdc",
+            HUB / "grok-build" / ".cursor" / "rules" / "workflow" / "compounding-dev-cycle.mdc",
             HUB / ".claude" / "rules" / "compounding-dev-cycle.md",
         ]
         for path in paths:
